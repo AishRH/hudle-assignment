@@ -1,0 +1,84 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, type ReactNode } from "react";
+import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router";
+import { api } from "./api";
+import { useUser } from "./auth";
+import { AdminLayout } from "./pages/admin/AdminLayout";
+import { AdminBookings } from "./pages/admin/AdminBookings";
+import { AdminSlots } from "./pages/admin/AdminSlots";
+import { AdminVenues } from "./pages/admin/AdminVenues";
+import { Checkout } from "./pages/Checkout";
+import { Discover } from "./pages/Discover";
+import { Login } from "./pages/Login";
+import { MyBookings } from "./pages/MyBookings";
+import { VenuePage } from "./pages/VenuePage";
+import { Status } from "./ui";
+
+function RequireUser({ children, admin }: { children: ReactNode; admin?: boolean }) {
+  const { data: user, isPending, error } = useUser();
+  const location = useLocation();
+  if (isPending || error) return <Status loading={isPending} error={error} />;
+  if (!user) return <Navigate to={`/login?next=${encodeURIComponent(location.pathname + location.search)}`} replace />;
+  if (admin && user.role !== "ADMIN") return <p>This page is for admins.</p>;
+  return children;
+}
+
+function Header() {
+  const { data: user } = useUser();
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const link = ({ isActive }: { isActive: boolean }) =>
+    `rounded-md px-2 py-2 text-sm font-medium sm:px-3 ${isActive ? "text-emerald-800 underline underline-offset-8" : ""}`;
+
+  async function logOut() {
+    await api("/auth/logout", "POST");
+    queryClient.clear();
+    navigate("/");
+  }
+
+  return (
+    <header className="border-b border-line bg-white">
+      <nav className="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center gap-1 px-4">
+        <Link to="/" className="mr-auto text-xl font-bold">
+          Play<span className="text-emerald-700">Slot</span>
+        </Link>
+        {user && <NavLink to="/bookings" className={link}>My bookings</NavLink>}
+        {user?.role === "ADMIN" && <NavLink to="/admin" className={link}>Admin</NavLink>}
+        {user ? (
+          <button className="px-2 py-2 text-sm font-medium sm:px-3" onClick={logOut}>Log out</button>
+        ) : (
+          <NavLink to="/login" className={link}>Log in</NavLink>
+        )}
+      </nav>
+    </header>
+  );
+}
+
+export function App() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+
+  return (
+    <>
+      <Header />
+      <main className="mx-auto max-w-6xl px-4 py-6 sm:py-10">
+        <Routes>
+          <Route path="/" element={<Discover />} />
+          <Route path="/venues/:id" element={<VenuePage />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/checkout" element={<RequireUser><Checkout /></RequireUser>} />
+          <Route path="/bookings" element={<RequireUser><MyBookings /></RequireUser>} />
+          <Route path="/admin" element={<RequireUser admin><AdminLayout /></RequireUser>}>
+            <Route index element={<Navigate to="venues" replace />} />
+            <Route path="venues" element={<AdminVenues />} />
+            <Route path="slots" element={<AdminSlots />} />
+            <Route path="bookings" element={<AdminBookings />} />
+          </Route>
+          <Route path="*" element={<p>Page not found. <Link to="/" className="underline">Browse venues</Link></p>} />
+        </Routes>
+      </main>
+    </>
+  );
+}
