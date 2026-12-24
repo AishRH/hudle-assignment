@@ -3,6 +3,7 @@ import { lazy, Suspense, useState, type FormEvent } from "react";
 import { Navigate, useSearchParams } from "react-router";
 import { api } from "../api";
 import { useUser } from "../auth";
+import { PasswordField } from "../PasswordField";
 import { Status } from "../ui";
 
 // Loaded only on this page, so the rest of the app stays small
@@ -42,10 +43,7 @@ export function Login() {
       <form onSubmit={submit} className="card mt-4 space-y-4 p-5">
         {isNew && <label className="label">Name<input name="name" className="input" required maxLength={80} autoComplete="name" /></label>}
         <label className="label">Email<input name="email" type="email" className="input" required autoComplete="email" /></label>
-        <label className="label">
-          Password
-          <input name="password" type="password" className="input" required minLength={isNew ? 8 : 1} maxLength={72} autoComplete={isNew ? "new-password" : "current-password"} />
-        </label>
+        <PasswordField required minLength={isNew ? 8 : 1} maxLength={72} autoComplete={isNew ? "new-password" : "current-password"} />
         <Status error={submitAuth.error} />
         <button className="btn w-full" disabled={submitAuth.isPending}>{isNew ? "Create account" : "Log in"}</button>
       </form>
