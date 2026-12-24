@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: venues
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d venues"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/venues
+      # Local demo values only
+      SESSION_SECRET: local-demo-secret
+      COOKIE_SECURE: "false"
+      ADMIN_EMAIL: admin@playslot.test
+      ADMIN_PASSWORD: admin-demo-123
+      DEMO_EMAIL: player@playslot.test
+      DEMO_PASSWORD: player-demo-123
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:

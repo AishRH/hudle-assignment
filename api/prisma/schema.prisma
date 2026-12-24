@@ -1,0 +1,90 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum Sport {
+  BADMINTON
+  PICKLEBALL
+  FOOTBALL
+  BOX_CRICKET
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CANCELLED
+}
+
+model User {
+  id           String    @id @default(cuid())
+  name         String
+  email        String    @unique
+  passwordHash String
+  role         Role      @default(USER)
+  bookings     Booking[]
+}
+
+model Venue {
+  id          String     @id @default(cuid())
+  name        String
+  city        String
+  address     String
+  imageUrl    String?
+  description String
+  isActive    Boolean    @default(true)
+  facilities  Facility[]
+}
+
+model Facility {
+  id                 String  @id @default(cuid())
+  venueId            String
+  venue              Venue   @relation(fields: [venueId], references: [id])
+  sport              Sport
+  courtName          String
+  surface            String
+  hourlyPriceInPaise Int
+  slots              Slot[]
+
+  @@unique([venueId, sport, courtName])
+}
+
+model Slot {
+  id           String    @id @default(cuid())
+  facilityId   String
+  facility     Facility  @relation(fields: [facilityId], references: [id])
+  startAt      DateTime
+  endAt        DateTime
+  priceInPaise Int
+  isBlocked    Boolean   @default(false)
+  bookings     Booking[]
+
+  @@unique([facilityId, startAt])
+  @@index([startAt])
+}
+
+model Booking {
+  id                 String        @id @default(cuid())
+  reference          String        @unique
+  userId             String
+  user               User          @relation(fields: [userId], references: [id])
+  slotId             String
+  slot               Slot          @relation(fields: [slotId], references: [id])
+  contactName        String
+  contactPhone       String
+  bookedPriceInPaise Int
+  status             BookingStatus @default(CONFIRMED)
+  createdAt          DateTime      @default(now())
+  cancelledAt        DateTime?
+
+  @@index([userId])
+  @@index([slotId])
+}

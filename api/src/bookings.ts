@@ -1,0 +1,94 @@
+import { randomInt } from "node:crypto";
+import { Router } from "express";
+import { z } from "zod";
+import { requireUser } from "./auth.js";
+import { prisma } from "./db.js";
+import type { Prisma } from "./generated/prisma/client.js";
+import { HttpError, parse } from "./http.js";
+import { lockSlot, slotStatus, transactionOptions } from "./slots.js";
+
+export const bookingInclude = {
+  slot: { include: { facility: { include: { venue: true } } } },
+} satisfies Prisma.BookingInclude;
+
+export function toBooking({ slot, userId, slotId, ...booking }: Prisma.BookingGetPayload<{ include: typeof bookingInclude }>) {
+  const { facility } = slot;
+  return {
+    ...booking,
+    startAt: slot.startAt,
+    endAt: slot.endAt,
+    courtName: facility.courtName,
+    sport: facility.sport,
+    venueId: facility.venue.id,
+    venueName: facility.venue.name,
+    venueAddress: `${facility.venue.address}, ${facility.venue.city}`,
+  };
+}
+
+const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const newReference = () => "PS-" + Array.from({ length: 8 }, () => LETTERS[randomInt(LETTERS.length)]).join("");
+
+const bookingRequest = z.object({
+  slotId: z.string().min(1),
+  contactName: z.string().trim().min(1).max(80),
+  contactPhone: z.string().trim().regex(/^\+?[0-9 -]{8,15}$/, "enter a valid phone number"),
+});
+
+export const bookingsRouter = Router();
+bookingsRouter.use(requireUser);
+
+bookingsRouter.post("/", async (req, res) => {
+  const input = parse(bookingRequest, req.body);
+  const booking = await prisma.$transaction(async (tx) => {
+    await lockSlot(tx, input.slotId);
+    const slot = await tx.slot.findUnique({
+      where: { id: input.slotId },
+      include: {
+        facility: { include: { venue: true } },
+        bookings: { where: { status: "CONFIRMED" } },
+      },
+    });
+    if (!slot || !slot.facility.venue.isActive) throw new HttpError(404, "Slot not found");
+    if (slotStatus(slot, slot.bookings.length > 0) !== "AVAILABLE") {
+      throw new HttpError(409, "That slot is no longer available");
+    }
+    return tx.booking.create({
+      data: {
+        ...input,
+        reference: newReference(),
+        userId: res.locals.user.id,
+        bookedPriceInPaise: slot.priceInPaise,
+      },
+      include: bookingInclude,
+    });
+  }, transactionOptions);
+  res.status(201).json({ booking: toBooking(booking) });
+});
+
+bookingsRouter.get("/", async (_req, res) => {
+  const bookings = await prisma.booking.findMany({
+    where: { userId: res.locals.user.id },
+    include: bookingInclude,
+    orderBy: { slot: { startAt: "desc" } },
+  });
+  res.json({ bookings: bookings.map(toBooking) });
+});
+
+bookingsRouter.post("/:id/cancel", async (req, res) => {
+  const where = { id: req.params.id, userId: res.locals.user.id };
+  const booking = await prisma.$transaction(async (tx) => {
+    const found = await tx.booking.findFirst({ where });
+    if (!found) throw new HttpError(404, "Booking not found");
+    await lockSlot(tx, found.slotId);
+    // Re-read now that no one else can change it
+    const current = await tx.booking.findFirstOrThrow({ where, include: bookingInclude });
+    if (current.status !== "CONFIRMED") throw new HttpError(409, "This booking is already cancelled");
+    if (current.slot.startAt <= new Date()) throw new HttpError(409, "Only upcoming bookings can be cancelled");
+    return tx.booking.update({
+      where: { id: current.id },
+      data: { status: "CANCELLED", cancelledAt: new Date() },
+      include: bookingInclude,
+    });
+  }, transactionOptions);
+  res.json({ booking: toBooking(booking) });
+});
