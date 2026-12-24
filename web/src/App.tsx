@@ -47,7 +47,12 @@ function Header() {
         {user ? (
           <button className="px-2 py-3 text-sm font-medium sm:px-3" onClick={logOut}>Log out</button>
         ) : (
-          <NavLink to="/login" className={link}>Log in</NavLink>
+          <Link
+            to="/login"
+            className="inline-flex min-h-10 items-center rounded-full border border-emerald-700 px-5 text-sm font-semibold text-emerald-800 transition-colors hover:bg-emerald-700 hover:text-white"
+          >
+            Log in
+          </Link>
         )}
       </nav>
     </header>

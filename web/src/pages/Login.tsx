@@ -39,7 +39,20 @@ export function Login() {
         </Suspense>
       </div>
       <div className="mx-auto w-full max-w-sm">
-      <h1 className="text-2xl font-bold">{isNew ? "Create your account" : "Log in"}</h1>
+      <h1 className="text-2xl font-bold">{isNew ? "Create your account" : "Welcome back"}</h1>
+      <div className="mt-4 grid grid-cols-2 gap-1 rounded-full border border-line bg-white p-1" role="group" aria-label="Account">
+        {[false, true].map((value) => (
+          <button
+            key={String(value)}
+            type="button"
+            aria-pressed={isNew === value}
+            className="min-h-10 rounded-full text-sm font-semibold text-muted transition-colors hover:text-ink aria-pressed:bg-ink aria-pressed:text-white"
+            onClick={() => { setIsNew(value); submitAuth.reset(); }}
+          >
+            {value ? "Create account" : "Log in"}
+          </button>
+        ))}
+      </div>
       <form onSubmit={submit} className="card mt-4 space-y-4 p-5">
         {isNew && <label className="label">Name<input name="name" className="input" required maxLength={80} autoComplete="name" /></label>}
         <label className="label">Email<input name="email" type="email" className="input" required autoComplete="email" /></label>
@@ -47,9 +60,6 @@ export function Login() {
         <Status error={submitAuth.error} />
         <button className="btn w-full" disabled={submitAuth.isPending}>{isNew ? "Create account" : "Log in"}</button>
       </form>
-      <button className="mt-4 text-sm underline" onClick={() => { setIsNew(!isNew); submitAuth.reset(); }}>
-        {isNew ? "I already have an account" : "Create a new account"}
-      </button>
       </div>
     </div>
   );
