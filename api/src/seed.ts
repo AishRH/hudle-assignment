@@ -55,10 +55,13 @@ const venues: { id: string; name: string; city: string; address: string; descrip
   },
 ];
 
-async function createUser(name: string, email: string | undefined, password: string | undefined, role: Role) {
-  if (!email || !password) return;
+async function createUser(name: string, address: string | undefined, password: string | undefined, role: Role) {
+  if (!address || !password) return;
+  const email = address.trim().toLowerCase();
   const passwordHash = await bcrypt.hash(password, 10);
-  await prisma.user.upsert({ where: { email }, update: {}, create: { name, email, passwordHash, role } });
+  // The configured admin credentials always win, even if someone registered that email first
+  const update = role === "ADMIN" ? { role, passwordHash } : {};
+  await prisma.user.upsert({ where: { email }, update, create: { name, email, passwordHash, role } });
 }
 
 async function seed() {

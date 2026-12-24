@@ -31,7 +31,11 @@ const newReference = () => "PS-" + Array.from({ length: 8 }, () => LETTERS[rando
 const bookingRequest = z.object({
   slotId: z.string().min(1),
   contactName: z.string().trim().min(1).max(80),
-  contactPhone: z.string().trim().regex(/^\+?[0-9 -]{8,15}$/, "enter a valid phone number"),
+  contactPhone: z
+    .string()
+    .trim()
+    .regex(/^\+?[0-9 -]{8,15}$/, "enter a valid phone number")
+    .refine((v) => v.replace(/\D/g, "").length >= 8, "enter a valid phone number"),
 });
 
 export const bookingsRouter = Router();

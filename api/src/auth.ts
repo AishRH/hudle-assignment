@@ -8,7 +8,7 @@ import { HttpError, parse } from "./http.js";
 const COOKIE = "session";
 const WEEK_MS = 7 * 86_400_000;
 
-function secret() {
+export function secret() {
   const value = process.env.SESSION_SECRET;
   if (value) return value;
   if (process.env.NODE_ENV === "production") throw new Error("SESSION_SECRET is not set");

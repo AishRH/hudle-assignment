@@ -1,12 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { api, SPORTS, type Booking } from "../api";
 import { day, rupees, timeRange } from "../format";
 import { Status } from "../ui";
 
 export function MyBookings() {
-  const [tab, setTab] = useState<"upcoming" | "history">("upcoming");
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab") === "history" ? "history" : "upcoming";
+  const setTab = (value: string) => setParams(value === "history" ? { tab: value } : {}, { replace: true });
   const queryClient = useQueryClient();
   const { data, error, isPending } = useQuery({
     queryKey: ["bookings"],
@@ -20,7 +21,9 @@ export function MyBookings() {
     },
   });
 
-  const isUpcoming = (b: Booking) => b.status === "CONFIRMED" && new Date(b.startAt) > new Date();
+  // A booking stays upcoming until its hour ends, but can only be cancelled before it starts
+  const isUpcoming = (b: Booking) => b.status === "CONFIRMED" && new Date(b.endAt) > new Date();
+  const canCancel = (b: Booking) => isUpcoming(b) && new Date(b.startAt) > new Date();
   const shown = data?.filter((b) => isUpcoming(b) === (tab === "upcoming")) ?? [];
   if (tab === "upcoming") shown.reverse(); // soonest first
 
@@ -45,7 +48,7 @@ export function MyBookings() {
               <p className="text-sm">{day(b.startAt)}, {timeRange(b)}</p>
               <p className="text-sm text-muted">{SPORTS[b.sport]}, {rupees(b.bookedPriceInPaise)}, ref {b.reference}</p>
             </div>
-            {isUpcoming(b) ? (
+            {canCancel(b) ? (
               <button
                 className="btn-quiet text-red-800"
                 disabled={cancel.isPending}
@@ -54,7 +57,7 @@ export function MyBookings() {
                 Cancel booking
               </button>
             ) : (
-              <span className="text-sm font-medium text-muted">{b.status === "CANCELLED" ? "Cancelled" : "Completed"}</span>
+              <span className="text-sm font-medium text-muted">{b.status === "CANCELLED" ? "Cancelled" : isUpcoming(b) ? "In progress" : "Completed"}</span>
             )}
           </li>
         ))}

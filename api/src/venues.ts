@@ -39,7 +39,9 @@ venuesRouter.get("/", async (req, res) => {
       ...venue,
       sports: [...new Set(facilities.map((f) => f.sport))],
       courtCount: facilities.length,
-      startingPriceInPaise: Math.min(...facilities.map((f) => f.hourlyPriceInPaise)),
+      startingPriceInPaise: Math.min(
+        ...facilities.filter((f) => !sport || f.sport === sport).map((f) => f.hourlyPriceInPaise),
+      ),
     })),
   });
 });

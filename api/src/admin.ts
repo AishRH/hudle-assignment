@@ -65,6 +65,14 @@ adminRouter.post("/venues/:id/facilities", async (req, res) => {
 
 adminRouter.put("/facilities/:id", async (req, res) => {
   const data = parse(facilityInput, req.body);
+  // Bookings read the sport from their court, so changing it would rewrite history
+  const booked = await prisma.booking.count({ where: { slot: { facilityId: req.params.id } } });
+  if (booked) {
+    const current = await prisma.facility.findUniqueOrThrow({ where: { id: req.params.id } });
+    if (current.sport !== data.sport) {
+      throw new HttpError(409, "This court has bookings, so its sport cannot change. Add a new court instead.");
+    }
+  }
   res.json({ facility: await prisma.facility.update({ where: { id: req.params.id }, data }) });
 });
 
@@ -105,14 +113,17 @@ adminRouter.post("/facilities/:id/slots/bulk", async (req, res) => {
 });
 
 adminRouter.patch("/slots/:id", async (req, res) => {
-  const { isBlocked } = parse(z.object({ isBlocked: z.boolean() }), req.body);
+  const changes = z
+    .object({ isBlocked: z.boolean().optional(), priceInPaise: z.int().min(100).max(10_000_000).optional() })
+    .refine((v) => v.isBlocked !== undefined || v.priceInPaise !== undefined, { message: "nothing to change" });
+  const data = parse(changes, req.body);
   const slot = await prisma.$transaction(async (tx) => {
     await lockSlot(tx, req.params.id);
-    if (isBlocked) {
+    if (data.isBlocked) {
       const booked = await tx.booking.count({ where: { slotId: req.params.id, status: "CONFIRMED" } });
       if (booked) throw new HttpError(409, "This slot has a booking, so it cannot be blocked");
     }
-    return tx.slot.update({ where: { id: req.params.id }, data: { isBlocked } });
+    return tx.slot.update({ where: { id: req.params.id }, data });
   }, transactionOptions);
   res.json({ slot });
 });

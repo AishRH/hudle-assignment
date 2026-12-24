@@ -26,7 +26,6 @@ export function Discover() {
   return (
     <>
       <h1 className="text-3xl font-bold sm:text-4xl">Book a court for your next game</h1>
-      <p className="mt-2 text-muted">Pick a venue, choose a free hour and confirm.</p>
 
       <div className="mt-6 grid gap-3 sm:grid-cols-[14rem_1fr]">
         <select aria-label="City" className="input" value={city} onChange={(e) => set("city", e.target.value)}>

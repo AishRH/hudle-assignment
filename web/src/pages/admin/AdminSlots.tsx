@@ -31,6 +31,15 @@ export function AdminSlots() {
     mutationFn: (slot: AdminSlot) => api(`/admin/slots/${slot.id}`, "PATCH", { isBlocked: slot.status !== "BLOCKED" }),
     onSettled: refresh,
   });
+  const reprice = useMutation({
+    mutationFn: ({ id, price }: { id: string; price: number }) =>
+      api(`/admin/slots/${id}`, "PATCH", { priceInPaise: Math.round(price * 100) }),
+    onSettled: refresh,
+  });
+  function askPrice(slot: AdminSlot) {
+    const answer = window.prompt("New price for this slot (₹)", String(slot.priceInPaise / 100));
+    if (answer) reprice.mutate({ id: slot.id, price: Number(answer) });
+  }
   const bulk = useMutation({
     mutationFn: (body: object) => api<{ created: number }>(`/admin/facilities/${court}/slots/bulk`, "POST", body),
     onSuccess: refresh,
@@ -80,7 +89,7 @@ export function AdminSlots() {
       </form>
 
       <label className="label max-w-52">Schedule for<input type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} /></label>
-      <Status error={slots.error ?? toggle.error} loading={slots.isFetching && !slots.data} />
+      <Status error={slots.error ?? toggle.error ?? reprice.error} loading={slots.isFetching && !slots.data} />
       {slots.data?.length === 0 && <p className="text-muted">No slots on this day.</p>}
       <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
         {slots.data?.map((slot) => (
@@ -92,9 +101,14 @@ export function AdminSlots() {
               </p>
             </div>
             {(slot.status === "AVAILABLE" || slot.status === "BLOCKED") && (
-              <button className="btn-quiet text-sm text-ink" disabled={toggle.isPending} onClick={() => toggle.mutate(slot)}>
-                {slot.status === "BLOCKED" ? "Unblock" : "Block"}
-              </button>
+              <div className="flex gap-1">
+                <button className="btn-quiet px-3 text-sm text-ink" disabled={reprice.isPending} onClick={() => askPrice(slot)}>
+                  Price
+                </button>
+                <button className="btn-quiet px-3 text-sm text-ink" disabled={toggle.isPending} onClick={() => toggle.mutate(slot)}>
+                  {slot.status === "BLOCKED" ? "Unblock" : "Block"}
+                </button>
+              </div>
             )}
           </li>
         ))}

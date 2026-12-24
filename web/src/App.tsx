@@ -28,7 +28,7 @@ function Header() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const link = ({ isActive }: { isActive: boolean }) =>
-    `rounded-md px-2 py-2 text-sm font-medium sm:px-3 ${isActive ? "text-emerald-800 underline underline-offset-8" : ""}`;
+    `rounded-md px-2 py-3 text-sm font-medium sm:px-3 ${isActive ? "text-emerald-800 underline underline-offset-8" : ""}`;
 
   async function logOut() {
     await api("/auth/logout", "POST");
@@ -45,7 +45,7 @@ function Header() {
         {user && <NavLink to="/bookings" className={link}>My bookings</NavLink>}
         {user?.role === "ADMIN" && <NavLink to="/admin" className={link}>Admin</NavLink>}
         {user ? (
-          <button className="px-2 py-2 text-sm font-medium sm:px-3" onClick={logOut}>Log out</button>
+          <button className="px-2 py-3 text-sm font-medium sm:px-3" onClick={logOut}>Log out</button>
         ) : (
           <NavLink to="/login" className={link}>Log in</NavLink>
         )}

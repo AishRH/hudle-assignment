@@ -5,7 +5,7 @@ import { api, SPORTS, type Slot, type VenueDetail } from "../api";
 import { day, istDate, rupees, time, timeRange } from "../format";
 import { Status, VenueImage } from "../ui";
 
-const DAYS = Array.from({ length: 7 }, (_, i) => i);
+const DAYS = Array.from({ length: 14 }, (_, i) => i);
 
 export function VenuePage() {
   const { id } = useParams();
@@ -60,6 +60,16 @@ export function VenuePage() {
               </button>
             ))}
           </div>
+          <label className="flex items-center gap-3 text-sm font-medium">
+            Other date
+            <input
+              type="date"
+              className="input w-auto"
+              min={istDate()}
+              value={date}
+              onChange={(e) => e.target.value && set({ date: e.target.value })}
+            />
+          </label>
           <div className="flex gap-6 border-b border-line">
             {sports.map((s) => (
               <button

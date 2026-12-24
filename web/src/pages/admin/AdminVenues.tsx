@@ -118,7 +118,7 @@ export function AdminVenues() {
                   ) : (
                     <div className="flex items-center justify-between gap-2">
                       <span>{court.courtName} <span className="text-sm text-muted">{SPORTS[court.sport]}, {rupees(court.hourlyPriceInPaise)}/hour</span></span>
-                      <button className="text-sm font-medium underline" onClick={() => setEditing(court.id)}>Edit court</button>
+                      <button className="btn-quiet text-sm" onClick={() => setEditing(court.id)}>Edit court</button>
                     </div>
                   )}
                 </li>

@@ -13,6 +13,7 @@ export function AdminBookings() {
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">Bookings</h1>
       <Status error={error} loading={isPending} />
+      {data?.length === 200 && <p className="text-sm text-muted">Showing the 200 bookings with the latest play times.</p>}
       {data?.length === 0 && <p className="text-muted">No bookings yet.</p>}
       <ul className="space-y-3">
         {data?.map((b) => (
