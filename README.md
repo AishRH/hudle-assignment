@@ -6,6 +6,11 @@ Sports venue booking: find a venue, pick a court and an hour, book it, cancel it
 
 React, Vite, Tailwind, TanStack Query / Express, Zod, Prisma / PostgreSQL.
 
+## Admin panel
+
+Log in with an admin account and an **Admin** link appears in the header (or open `/admin`).
+For the live demo, the admin login is shared with reviewers in the submission, not published here.
+
 ## Run it
 
     docker compose up --build

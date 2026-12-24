@@ -1,4 +1,4 @@
-import type { Prisma } from "./generated/prisma/client.js";
+import { Prisma } from "./generated/prisma/client.js";
 
 export type SlotStatus = "AVAILABLE" | "BOOKED" | "BLOCKED" | "PAST";
 
@@ -9,9 +9,12 @@ export function slotStatus(slot: { startAt: Date; isBlocked: boolean }, isBooked
   return slot.isBlocked ? "BLOCKED" : "AVAILABLE";
 }
 
-/** Everything that changes whether a slot can be booked must take this lock first. */
-export async function lockSlot(tx: Prisma.TransactionClient, slotId: string) {
-  await tx.$queryRaw`SELECT "id" FROM "Slot" WHERE "id" = ${slotId} FOR UPDATE`;
+/**
+ * Everything that changes whether a slot can be booked must take this lock first.
+ * Rows are locked in id order, so two overlapping requests cannot deadlock.
+ */
+export async function lockSlots(tx: Prisma.TransactionClient, slotIds: string[]) {
+  await tx.$queryRaw`SELECT "id" FROM "Slot" WHERE "id" IN (${Prisma.join(slotIds)}) ORDER BY "id" FOR UPDATE`;
 }
 
 export const transactionOptions = { maxWait: 10_000, timeout: 10_000 };

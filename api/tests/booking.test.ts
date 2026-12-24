@@ -8,7 +8,7 @@ beforeEach(resetDatabase);
 const contact = { contactName: "Asha", contactPhone: "9876543210" };
 
 function book(agent: Awaited<ReturnType<typeof signUp>>, slotId: string) {
-  return agent.post("/api/bookings").send({ slotId, ...contact });
+  return agent.post("/api/bookings").send({ slotIds: [slotId], ...contact });
 }
 
 async function slotStatus(venueId: string, slotId: string, startAt = istHour(1, 10)) {
@@ -34,11 +34,11 @@ describe("booking", () => {
     const court = await createCourt();
     const slot = await createSlot(court.id);
     const agent = await signUp("a@example.com");
-    const res = await agent.post("/api/bookings").send({ slotId: slot.id, ...contact, bookedPriceInPaise: 1 });
+    const res = await agent.post("/api/bookings").send({ slotIds: [slot.id], ...contact, bookedPriceInPaise: 1 });
 
     expect(res.status).toBe(201);
-    expect(res.body.booking).toMatchObject({ status: "CONFIRMED", bookedPriceInPaise: 50000 });
-    expect(res.body.booking.reference).toMatch(/^PS-[A-Z0-9]{8}$/);
+    expect(res.body.bookings[0]).toMatchObject({ status: "CONFIRMED", bookedPriceInPaise: 50000 });
+    expect(res.body.bookings[0].reference).toMatch(/^PS-[A-Z0-9]{8}$/);
     expect(await slotStatus(court.venueId, slot.id)).toBe("BOOKED");
   });
 
@@ -66,7 +66,7 @@ describe("booking", () => {
 
     await book(admin, past.id).expect(409);
     await book(admin, blocked.id).expect(409);
-    await request(app).post("/api/bookings").send({ slotId: blocked.id, ...contact }).expect(401);
+    await request(app).post("/api/bookings").send({ slotIds: [blocked.id], ...contact }).expect(401);
   });
 });
 
@@ -77,7 +77,7 @@ describe("cancellation", () => {
     const a = await signUp("a@example.com");
     const { body } = await book(a, slot.id).expect(201);
 
-    await a.post(`/api/bookings/${body.booking.id}/cancel`).expect(200);
+    await a.post(`/api/bookings/${body.bookings[0].id}/cancel`).expect(200);
     expect(await slotStatus(court.venueId, slot.id)).toBe("AVAILABLE");
 
     const b = await signUp("b@example.com");
@@ -92,7 +92,7 @@ describe("cancellation", () => {
     const a = await signUp("a@example.com");
     const b = await signUp("b@example.com");
     const { body } = await book(a, slot.id).expect(201);
-    await b.post(`/api/bookings/${body.booking.id}/cancel`).expect(404);
+    await b.post(`/api/bookings/${body.bookings[0].id}/cancel`).expect(404);
 
     const past = await createSlot(court.id, istHour(-1, 10));
     const user = await a.get("/api/auth/me");

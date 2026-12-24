@@ -53,7 +53,7 @@ describe("admin", () => {
       .expect(201);
     const { body } = await admin.get(`/api/admin/facilities/${facility.id}/slots?date=${date}`);
     const slotId = body.slots[0].id;
-    await admin.post("/api/bookings").send({ slotId, contactName: "A", contactPhone: "9876543210" }).expect(201);
+    await admin.post("/api/bookings").send({ slotIds: [slotId], contactName: "A", contactPhone: "9876543210" }).expect(201);
     await admin.patch(`/api/admin/slots/${slotId}`).send({ isBlocked: true }).expect(409);
   });
 });

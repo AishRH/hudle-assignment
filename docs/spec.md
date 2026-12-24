@@ -10,6 +10,7 @@
 ## Design
 - Venue -> Facility (court) -> Slot -> Booking; User with USER or ADMIN role
 - Slots last one hour and start on the IST hour; timestamps are stored in UTC and shown in Asia/Kolkata
+- A player can book up to four hours on one court at once; all are booked or none
 - A slot copies the court's price when created; a booking copies the slot's price
 - Availability is computed from blocked flag, start time and confirmed bookings
 - Booking locks the slot row, rechecks and inserts; a partial unique index backs it; the loser gets 409

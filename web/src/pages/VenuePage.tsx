@@ -2,16 +2,25 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { api, SPORTS, type Slot, type VenueDetail } from "../api";
-import { day, istDate, rupees, time, timeRange } from "../format";
+import { day, istDate, rupees, time } from "../format";
 import { Status, VenueImage } from "../ui";
 
 const DAYS = Array.from({ length: 14 }, (_, i) => i);
+const MAX_HOURS = 4;
+
+const Step = ({ n, title }: { n: number; title: string }) => (
+  <h2 className="flex items-center gap-2 font-semibold">
+    <span className="grid size-6 place-items-center rounded-full bg-ink text-xs text-white">{n}</span>
+    {title}
+  </h2>
+);
 
 export function VenuePage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const [slotId, setSlotId] = useState<string>();
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [shared, setShared] = useState(false);
   const date = params.get("date") ?? istDate();
 
   const venueQuery = useQuery({
@@ -33,15 +42,29 @@ export function VenuePage() {
   const courts = venue.facilities.filter((f) => f.sport === sport);
   const court = courts.find((c) => c.id === params.get("court")) ?? courts[0]!;
   const slots = slotsQuery.data?.filter((s) => s.facilityId === court.id && s.status !== "PAST") ?? [];
-  const selected = slots.find((s) => s.id === slotId && s.status === "AVAILABLE");
+  const selected = slots.filter((s) => chosen.includes(s.id) && s.status === "AVAILABLE");
+  const total = selected.reduce((sum, s) => sum + s.priceInPaise, 0);
+  const directions = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${venue.address}, ${venue.city}`)}`;
+
+  function toggle(slotId: string) {
+    const ids = selected.map((s) => s.id);
+    setChosen(ids.includes(slotId) ? ids.filter((i) => i !== slotId) : [...ids, slotId].slice(-MAX_HOURS));
+  }
+
+  async function share() {
+    const link = { title: venue!.name, url: window.location.href };
+    if (navigator.share) return void (await navigator.share(link).catch(() => {}));
+    await navigator.clipboard.writeText(link.url);
+    setShared(true);
+  }
 
   function set(changes: Record<string, string>) {
-    setSlotId(undefined);
+    setChosen([]);
     setParams({ ...Object.fromEntries(params), ...changes }, { replace: true });
   }
 
   function book() {
-    navigate(`/checkout?${new URLSearchParams({ venue: id!, date, slot: selected!.id })}`);
+    navigate(`/checkout?${new URLSearchParams({ venue: id!, date, slot: selected.map((s) => s.id).join(",") })}`);
   }
 
   return (
@@ -50,9 +73,37 @@ export function VenuePage() {
       <h1 className="mt-5 text-3xl font-bold">{venue.name}</h1>
       <p className="text-muted">{venue.address}, {venue.city}</p>
       <p className="mt-2 max-w-2xl">{venue.description}</p>
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <a href={directions} target="_blank" rel="noreferrer" className="btn-quiet">Get directions</a>
+        <button className="btn-quiet" onClick={share}>Share</button>
+        <span role="status" className="text-sm text-muted">{shared && "Link copied"}</span>
+      </div>
 
       <div className="mt-8 grid items-start gap-8 lg:grid-cols-[1fr_20rem]">
         <div className="min-w-0 space-y-5">
+          <Step n={1} title="Choose a sport" />
+          <div className="flex gap-6 border-b border-line">
+            {sports.map((s) => (
+              <button
+                key={s}
+                aria-pressed={s === sport}
+                className="-mb-px border-b-2 border-transparent py-2 font-semibold text-muted aria-pressed:border-emerald-700 aria-pressed:text-ink"
+                onClick={() => set({ sport: s, court: "" })}
+              >
+                {SPORTS[s]}
+              </button>
+            ))}
+          </div>
+          <Step n={2} title="Choose a court" />
+          <div className="flex flex-wrap gap-2">
+            {courts.map((c) => (
+              <button key={c.id} className="chip" aria-pressed={c.id === court.id} onClick={() => set({ court: c.id })}>
+                {c.courtName}
+              </button>
+            ))}
+          </div>
+          <p className="text-sm text-muted">{court.surface} surface, {rupees(court.hourlyPriceInPaise)} per hour</p>
+          <Step n={3} title="Pick your hours" />
           <div className="flex gap-2 overflow-x-auto pb-1" aria-label="Date">
             {DAYS.map((n) => (
               <button key={n} className="chip" aria-pressed={date === istDate(n)} onClick={() => set({ date: istDate(n) })}>
@@ -70,26 +121,6 @@ export function VenuePage() {
               onChange={(e) => e.target.value && set({ date: e.target.value })}
             />
           </label>
-          <div className="flex gap-6 border-b border-line">
-            {sports.map((s) => (
-              <button
-                key={s}
-                aria-pressed={s === sport}
-                className="-mb-px border-b-2 border-transparent py-2 font-semibold text-muted aria-pressed:border-emerald-700 aria-pressed:text-ink"
-                onClick={() => set({ sport: s, court: "" })}
-              >
-                {SPORTS[s]}
-              </button>
-            ))}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {courts.map((c) => (
-              <button key={c.id} className="chip" aria-pressed={c.id === court.id} onClick={() => set({ court: c.id })}>
-                {c.courtName}
-              </button>
-            ))}
-          </div>
-          <p className="text-sm text-muted">{court.surface} surface, {rupees(court.hourlyPriceInPaise)} per hour</p>
 
           <Status error={slotsQuery.error} loading={slotsQuery.isPending} />
           {slotsQuery.data && slots.length === 0 && <p className="text-muted">No slots left on this day. Try another date.</p>}
@@ -100,8 +131,8 @@ export function VenuePage() {
                 <li key={slot.id}>
                   <button
                     disabled={!free}
-                    aria-pressed={slot.id === selected?.id}
-                    onClick={() => setSlotId(slot.id)}
+                    aria-pressed={selected.some((s) => s.id === slot.id)}
+                    onClick={() => toggle(slot.id)}
                     className="min-h-16 w-full rounded-lg border border-emerald-700 bg-white px-2 py-2 text-sm font-semibold text-emerald-900 aria-pressed:bg-emerald-700 aria-pressed:text-white disabled:border-line disabled:bg-stone-100 disabled:text-stone-500"
                   >
                     {time(slot.startAt)}
@@ -118,16 +149,19 @@ export function VenuePage() {
         <aside className="card fixed inset-x-0 bottom-0 z-10 rounded-none p-4 lg:sticky lg:top-4 lg:rounded-xl">
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 lg:block">
             <div>
-              {selected ? (
+              {selected.length > 0 ? (
                 <>
-                  <p className="text-xl font-bold">{rupees(selected.priceInPaise)}</p>
-                  <p className="text-sm text-muted">{court.courtName}, {day(selected.startAt)}, {timeRange(selected)}</p>
+                  <p className="text-xl font-bold">{rupees(total)}</p>
+                  <p className="text-sm text-muted">{court.courtName}, {day(selected[0]!.startAt)}</p>
+                  <p className="text-sm text-muted">{selected.map((s) => time(s.startAt)).join(", ")}</p>
                 </>
               ) : (
-                <p className="text-sm text-muted">Choose a time to see your total.</p>
+                <p className="text-sm text-muted">Choose up to {MAX_HOURS} hours to see your total.</p>
               )}
             </div>
-            <button className="btn shrink-0 lg:mt-4 lg:w-full" disabled={!selected} onClick={book}>Book slot</button>
+            <button className="btn shrink-0 lg:mt-4 lg:w-full" disabled={selected.length === 0} onClick={book}>
+              {selected.length > 1 ? `Book ${selected.length} hours` : "Book slot"}
+            </button>
           </div>
         </aside>
       </div>

@@ -20,14 +20,14 @@ describe("edge cases", () => {
   it("rejects a phone number without enough digits", async () => {
     const slot = await createSlot((await createCourt()).id);
     const user = await signUp("a@example.com");
-    await user.post("/api/bookings").send({ slotId: slot.id, contactName: "A", contactPhone: "--------" }).expect(400);
+    await user.post("/api/bookings").send({ slotIds: [slot.id], contactName: "A", contactPhone: "--------" }).expect(400);
   });
 
   it("keeps a booked court's sport unchanged", async () => {
     const facility = await createCourt();
     const slot = await createSlot(facility.id);
     const admin = await signUp("admin@example.com", "ADMIN");
-    await admin.post("/api/bookings").send({ slotId: slot.id, contactName: "A", contactPhone: "9876543210" }).expect(201);
+    await admin.post("/api/bookings").send({ slotIds: [slot.id], contactName: "A", contactPhone: "9876543210" }).expect(201);
     await admin.put(`/api/admin/facilities/${facility.id}`).send({ ...court, sport: "FOOTBALL" }).expect(409);
     await admin.put(`/api/admin/facilities/${facility.id}`).send({ ...court, surface: "Mat" }).expect(200);
   });

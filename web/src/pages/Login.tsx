@@ -60,6 +60,9 @@ export function Login() {
         <Status error={submitAuth.error} />
         <button className="btn w-full" disabled={submitAuth.isPending}>{isNew ? "Create account" : "Log in"}</button>
       </form>
+      <p className="mt-4 rounded-lg border border-line bg-white p-3 text-sm text-muted">
+        Reviewing this project? Log in with the admin details from the submission, then open Admin in the header.
+      </p>
       </div>
     </div>
   );

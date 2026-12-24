@@ -5,7 +5,7 @@ import { bookingInclude, toBooking } from "./bookings.js";
 import { prisma } from "./db.js";
 import { Sport } from "./generated/prisma/enums.js";
 import { HttpError, parse } from "./http.js";
-import { lockSlot, slotStatus, transactionOptions } from "./slots.js";
+import { lockSlots, slotStatus, transactionOptions } from "./slots.js";
 import { istDate, istDayRange, istTime } from "./time.js";
 
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -118,7 +118,7 @@ adminRouter.patch("/slots/:id", async (req, res) => {
     .refine((v) => v.isBlocked !== undefined || v.priceInPaise !== undefined, { message: "nothing to change" });
   const data = parse(changes, req.body);
   const slot = await prisma.$transaction(async (tx) => {
-    await lockSlot(tx, req.params.id);
+    await lockSlots(tx, [req.params.id]);
     if (data.isBlocked) {
       const booked = await tx.booking.count({ where: { slotId: req.params.id, status: "CONFIRMED" } });
       if (booked) throw new HttpError(409, "This slot has a booking, so it cannot be blocked");
