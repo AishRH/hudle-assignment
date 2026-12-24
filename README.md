@@ -24,8 +24,14 @@ Existing data and bookings are left alone.
 
     docker compose up -d db
 
+First create `api/.env` (Git ignores it):
+
+    DATABASE_URL=postgresql://postgres:postgres@localhost:5433/venues
+    SESSION_SECRET=any-long-random-string
+
+Add `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `DEMO_EMAIL` and `DEMO_PASSWORD` if you want the seed to create accounts.
+
     cd api
-    cp .env.example .env
     npm install
     npm run db:generate
     npx prisma migrate deploy
