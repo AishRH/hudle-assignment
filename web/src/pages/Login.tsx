@@ -1,9 +1,12 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { lazy, Suspense, useState, type FormEvent } from "react";
 import { Navigate, useSearchParams } from "react-router";
 import { api } from "../api";
 import { useUser } from "../auth";
 import { Status } from "../ui";
+
+// Loaded only on this page, so the rest of the app stays small
+const AuthArt = lazy(() => import("../AuthArt"));
 
 export function Login() {
   const [params] = useSearchParams();
@@ -27,7 +30,14 @@ export function Login() {
   }
 
   return (
-    <div className="mx-auto max-w-sm">
+    <div className="mx-auto grid max-w-3xl items-center gap-4 md:grid-cols-2 md:gap-10">
+      {/* The fixed shape holds the space while the art loads */}
+      <div className="auth-art mx-auto aspect-[5/4] w-full max-w-56 md:max-w-none" aria-hidden="true">
+        <Suspense>
+          <AuthArt isNew={isNew} />
+        </Suspense>
+      </div>
+      <div className="mx-auto w-full max-w-sm">
       <h1 className="text-2xl font-bold">{isNew ? "Create your account" : "Log in"}</h1>
       <form onSubmit={submit} className="card mt-4 space-y-4 p-5">
         {isNew && <label className="label">Name<input name="name" className="input" required maxLength={80} autoComplete="name" /></label>}
@@ -42,6 +52,7 @@ export function Login() {
       <button className="mt-4 text-sm underline" onClick={() => { setIsNew(!isNew); submitAuth.reset(); }}>
         {isNew ? "I already have an account" : "Create a new account"}
       </button>
+      </div>
     </div>
   );
 }

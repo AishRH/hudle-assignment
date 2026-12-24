@@ -22,3 +22,13 @@
   .card { @apply rounded-xl border border-line bg-white; }
   .chip { @apply min-h-10 shrink-0 rounded-full border border-line bg-white px-4 text-sm font-medium aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-white; }
 }
+
+/* Hairline figures: filled plates must match the page behind them */
+.auth-art {
+  --hairline-plate: var(--color-paper);
+  --hairline-hi: #047857;
+  --hairline-edge: var(--color-ink);
+  --hairline-mid: #8a93a6;
+  --hairline-lo: var(--color-line);
+  --hairline-stroke: 1.1;
+}
