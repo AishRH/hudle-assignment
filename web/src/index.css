@@ -23,6 +23,15 @@
   .chip { @apply min-h-10 shrink-0 rounded-full border border-line bg-white px-4 text-sm font-medium aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-white; }
 }
 
+/* Soft colour behind the grid */
+.backdrop-glow {
+  background:
+    radial-gradient(45rem 32rem at 0% 10%, rgb(16 185 129 / 0.16), transparent 70%),
+    radial-gradient(40rem 30rem at 100% 35%, rgb(249 115 80 / 0.12), transparent 70%),
+    radial-gradient(50rem 34rem at 30% 105%, rgb(29 79 124 / 0.12), transparent 70%);
+}
+.twinkle { opacity: 0.5; }
+
 /* Hairline figures: filled plates must match the page behind them */
 .auth-art {
   --hairline-plate: var(--color-paper);
@@ -35,6 +44,7 @@
 
 /* Motion for the drawn scenes in Motion.tsx; only for people who have not asked for less of it */
 @media (prefers-reduced-motion: no-preference) {
+  .twinkle { animation: twinkle 8s ease-in-out infinite backwards; }
   .rally-x { animation: rally-x 1.4s linear infinite alternate; }
   .rally-y { animation: rally-y 1.4s infinite; }
   .swing-left { animation: swing-left 2.8s ease-out infinite; }
@@ -50,6 +60,7 @@
   .rise:nth-child(n + 4) { animation-delay: 180ms; }
 }
 
+@keyframes twinkle { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
 @keyframes rally-x { to { transform: translateX(220px); } }
 @keyframes rally-y {
   0% { transform: translateY(0); animation-timing-function: cubic-bezier(0.3, 0.7, 0.7, 1); }

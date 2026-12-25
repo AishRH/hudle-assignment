@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, type ReactNode } from "react";
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router";
 import { api } from "./api";
+import { Backdrop } from "./Backdrop";
 import { useUser } from "./auth";
 import { AdminLayout } from "./pages/admin/AdminLayout";
 import { AdminBookings } from "./pages/admin/AdminBookings";
@@ -67,6 +68,7 @@ export function App() {
 
   return (
     <>
+      <Backdrop />
       <Header />
       <main className="mx-auto max-w-6xl px-4 py-6 sm:py-10">
         <Routes>
