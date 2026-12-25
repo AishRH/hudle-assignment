@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import { api, SPORTS, type Sport, type VenueSummary } from "../api";
 import { rupees } from "../format";
+import { Bounce, Rally } from "../Motion";
 import { SportIcon, Status, VenueImage } from "../ui";
 
 export function Discover() {
@@ -35,7 +36,13 @@ export function Discover() {
 
   return (
     <>
-      <h1 className="text-3xl font-bold sm:text-4xl">Book a court for your next game</h1>
+      <div className="flex flex-col gap-2 overflow-hidden md:flex-row md:items-center md:gap-6 rounded-2xl bg-emerald-900 px-6 py-7 text-white sm:px-10">
+        <div className="flex-1">
+          <h1 className="text-3xl font-bold sm:text-4xl">Book a court for your next game</h1>
+          <p className="mt-2 text-emerald-100">Badminton, pickleball, football and box cricket, by the hour.</p>
+        </div>
+        <Rally className="mx-auto w-56 shrink-0 md:w-80" />
+      </div>
 
       <div className="mt-6 grid gap-3 sm:grid-cols-[12rem_1fr_13rem]">
         <select aria-label="City" className="input" value={city} onChange={(e) => set("city", e.target.value)}>
@@ -66,12 +73,12 @@ export function Discover() {
       </div>
 
       <Status error={error} loading={isPending} />
-      {data?.venues.length === 0 && <p className="py-8 text-muted">No venues match. Try another sport, city or name.</p>}
+      {data?.venues.length === 0 && <Bounce label="No venues match. Try another sport, city or name." />}
 
       <ul className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {venues?.map((venue) => (
-          <li key={venue.id}>
-            <Link to={`/venues/${venue.id}${sport ? `?sport=${sport}` : ""}`} className="card block h-full overflow-hidden hover:border-emerald-700">
+          <li key={venue.id} className="rise">
+            <Link to={`/venues/${venue.id}${sport ? `?sport=${sport}` : ""}`} className="card block h-full overflow-hidden transition duration-200 hover:border-emerald-700 hover:shadow-lg motion-safe:hover:-translate-y-1">
               <VenueImage venue={venue} sport={sport ?? venue.sports[0]!} className="aspect-video" />
               <div className="grid gap-1 p-4">
                 <h2 className="text-lg font-semibold">{venue.name}</h2>

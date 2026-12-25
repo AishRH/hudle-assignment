@@ -4,6 +4,7 @@ import { Link, useSearchParams } from "react-router";
 import { api, SPORTS, type Booking, type Slot, type VenueDetail } from "../api";
 import { useUser } from "../auth";
 import { day, rupees, timeRange } from "../format";
+import { Celebrate } from "../Motion";
 import { Status } from "../ui";
 
 export function Checkout() {
@@ -32,6 +33,7 @@ export function Checkout() {
     const b = booking.data[0]!;
     return (
       <div className="card mx-auto max-w-lg p-6 text-center">
+        <Celebrate />
         <h1 className="text-2xl font-bold text-emerald-800">Booking confirmed</h1>
         <p className="mt-4">{b.venueName}, {b.courtName}<br />{day(b.startAt)}</p>
         <ul className="mt-4 space-y-2">

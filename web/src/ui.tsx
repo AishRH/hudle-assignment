@@ -1,8 +1,9 @@
 import type { Sport, Venue } from "./api";
+import { Bounce } from "./Motion";
 
 export function Status({ error, loading }: { error?: Error | null; loading?: boolean }) {
   if (error) return <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">{error.message}</p>;
-  if (loading) return <p className="py-8 text-muted">Loading...</p>;
+  if (loading) return <Bounce label="Loading..." />;
   return null;
 }
 

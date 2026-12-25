@@ -32,3 +32,42 @@
   --hairline-lo: var(--color-line);
   --hairline-stroke: 1.1;
 }
+
+/* Motion for the drawn scenes in Motion.tsx; only for people who have not asked for less of it */
+@media (prefers-reduced-motion: no-preference) {
+  .rally-x { animation: rally-x 1.4s linear infinite alternate; }
+  .rally-y { animation: rally-y 1.4s infinite; }
+  .swing-left { animation: swing-left 2.8s ease-out infinite; }
+  .swing-right { animation: swing-right 2.8s ease-out infinite; }
+  .bounce { animation: bounce-ball 0.9s infinite; }
+  .shadow-pulse { transform-origin: 0 10px; animation: shadow-pulse 0.9s infinite; }
+  .pop { animation: pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+  .tick { stroke-dasharray: 1; animation: tick 0.4s 0.35s ease-out both; }
+  .confetti { animation: confetti 0.9s 0.25s ease-out both; }
+  .rise { animation: rise 0.4s ease-out both; }
+  .rise:nth-child(2) { animation-delay: 60ms; }
+  .rise:nth-child(3) { animation-delay: 120ms; }
+  .rise:nth-child(n + 4) { animation-delay: 180ms; }
+}
+
+@keyframes rally-x { to { transform: translateX(220px); } }
+@keyframes rally-y {
+  0% { transform: translateY(0); animation-timing-function: cubic-bezier(0.3, 0.7, 0.7, 1); }
+  50% { transform: translateY(-82px); animation-timing-function: cubic-bezier(0.3, 0, 0.7, 0.3); }
+  100% { transform: translateY(0); }
+}
+@keyframes swing-left { 0%, 14%, 92%, 100% { transform: rotate(18deg); } 50% { transform: rotate(-8deg); } }
+@keyframes swing-right { 0%, 100% { transform: rotate(8deg); } 42%, 64% { transform: rotate(-18deg); } }
+@keyframes bounce-ball {
+  0%, 100% { transform: translateY(0); animation-timing-function: cubic-bezier(0.3, 0.7, 0.7, 1); }
+  50% { transform: translateY(-34px); animation-timing-function: cubic-bezier(0.3, 0, 0.7, 0.3); }
+}
+@keyframes shadow-pulse { 50% { transform: scale(0.55); } }
+@keyframes pop { from { transform: scale(0); } }
+@keyframes tick { from { stroke-dashoffset: 1; } }
+@keyframes confetti {
+  from { transform: translateY(-18px); opacity: 0; }
+  30% { opacity: 1; }
+  to { transform: translateY(-46px); opacity: 0; }
+}
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } }

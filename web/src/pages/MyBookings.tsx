@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import { api, SPORTS, type Booking } from "../api";
 import { day, rupees, timeRange } from "../format";
+import { Bounce } from "../Motion";
 import { Status } from "../ui";
 
 export function MyBookings() {
@@ -36,9 +37,10 @@ export function MyBookings() {
       </div>
       <div className="mt-4"><Status error={error ?? cancel.error} loading={isPending} /></div>
       {data && shown.length === 0 && (
-        <p className="py-6 text-muted">
-          {tab === "upcoming" ? <>No upcoming bookings. <Link to="/" className="underline">Find a court</Link></> : "Nothing here yet."}
-        </p>
+        <div className="text-center text-muted">
+          <Bounce />
+          <p>{tab === "upcoming" ? <>No upcoming bookings. <Link to="/" className="underline">Find a court</Link></> : "Nothing here yet."}</p>
+        </div>
       )}
       <ul className="space-y-3">
         {shown.map((b) => (
