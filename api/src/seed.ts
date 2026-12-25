@@ -12,7 +12,7 @@ const venues: { id: string; name: string; city: string; address: string; imageUr
     name: "Smash Yard",
     city: "Gurugram",
     address: "Sector 62, Golf Course Extension Road",
-    imageUrl: "/venues/smash-yard.jpg",
+    imageUrl: "/venues/smash-yard.webp",
     description: "Air-conditioned badminton hall with a box cricket turf next door.",
     courts: [
       ["Court 1", "BADMINTON", "Synthetic mat", 500],
@@ -25,7 +25,7 @@ const venues: { id: string; name: string; city: string; address: string; imageUr
     name: "Dink House",
     city: "Gurugram",
     address: "Sector 45, near Huda City Centre",
-    imageUrl: "/venues/dink-house.jpg",
+    imageUrl: "/venues/dink-house.webp",
     description: "Covered pickleball courts with paddles available at the desk.",
     courts: [
       ["Court A", "PICKLEBALL", "Acrylic", 700],
@@ -37,7 +37,7 @@ const venues: { id: string; name: string; city: string; address: string; imageUr
     name: "North Goal Arena",
     city: "Delhi",
     address: "Pitampura, Outer Ring Road",
-    imageUrl: "/venues/north-goal.jpg",
+    imageUrl: "/venues/north-goal.webp",
     description: "Floodlit five-a-side football turf open late.",
     courts: [
       ["Pitch 1", "FOOTBALL", "Artificial grass", 1800],
@@ -49,7 +49,7 @@ const venues: { id: string; name: string; city: string; address: string; imageUr
     name: "Rally Club",
     city: "Noida",
     address: "Sector 104, Hajipur",
-    imageUrl: "/venues/rally-club.jpg",
+    imageUrl: "/venues/rally-club.webp",
     description: "Badminton and pickleball under one roof, with parking and changing rooms.",
     courts: [
       ["Court 1", "BADMINTON", "Wooden", 450],
@@ -74,7 +74,12 @@ async function seed() {
 
   for (const { courts, ...venue } of venues) {
     await prisma.venue.upsert({ where: { id: venue.id }, update: {}, create: venue });
-    await prisma.venue.updateMany({ where: { id: venue.id, imageUrl: null }, data: { imageUrl: venue.imageUrl } });
+    // Fill a missing photo, or move one still pointing at the older JPEG
+    const olderPhoto = venue.imageUrl.replace(".webp", ".jpg");
+    await prisma.venue.updateMany({
+      where: { id: venue.id, OR: [{ imageUrl: null }, { imageUrl: olderPhoto }] },
+      data: { imageUrl: venue.imageUrl },
+    });
     for (const [index, [courtName, sport, surface, rupees]] of courts.entries()) {
       const id = `${venue.id}-${index + 1}`;
       const court = await prisma.facility.upsert({
