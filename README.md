@@ -4,6 +4,8 @@ Sports venue booking: find a venue, pick a court and an hour, book it, cancel it
 
 **Live demo:** https://playslot-k6jx.onrender.com (free hosting, so the first load after a quiet spell can take about a minute).
 
+[![Tests](https://github.com/AishRH/hudle-assignment/actions/workflows/test.yml/badge.svg)](https://github.com/AishRH/hudle-assignment/actions/workflows/test.yml)
+
 React, Vite, Tailwind, TanStack Query / Express, Zod, Prisma / PostgreSQL.
 
 ## Admin panel
