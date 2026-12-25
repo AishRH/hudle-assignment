@@ -7,6 +7,27 @@ import { HttpError, parse } from "./http.js";
 
 const COOKIE = "session";
 const WEEK_MS = 7 * 86_400_000;
+const LOGIN_WINDOW_MS = 15 * 60_000;
+const MAX_FAILED_LOGINS = 10;
+const failedLogins = new Map<string, number[]>();
+
+function checkLoginLimit(email: string) {
+  const cutoff = Date.now() - LOGIN_WINDOW_MS;
+  const recent = (failedLogins.get(email) ?? []).filter((t) => t > cutoff);
+  if (recent.length >= MAX_FAILED_LOGINS) {
+    failedLogins.set(email, recent);
+    throw new HttpError(429, "Too many login attempts. Please wait a few minutes.");
+  }
+  if (recent.length) failedLogins.set(email, recent);
+  else failedLogins.delete(email);
+}
+
+function recordFailedLogin(email: string) {
+  const cutoff = Date.now() - LOGIN_WINDOW_MS;
+  const recent = (failedLogins.get(email) ?? []).filter((t) => t > cutoff);
+  recent.push(Date.now());
+  failedLogins.set(email, recent);
+}
 
 export function secret() {
   const value = process.env.SESSION_SECRET;
@@ -28,7 +49,7 @@ async function currentUser(req: Request) {
   if (!token) return null;
   let userId: string;
   try {
-    userId = (jwt.verify(token, secret()) as { sub: string }).sub;
+    userId = (jwt.verify(token, secret(), { algorithms: ["HS256"] }) as { sub: string }).sub;
   } catch {
     return null;
   }
@@ -78,10 +99,13 @@ authRouter.post("/register", async (req, res) => {
 
 authRouter.post("/login", async (req, res) => {
   const input = parse(credentials, req.body);
+  checkLoginLimit(input.email);
   const found = await prisma.user.findUnique({ where: { email: input.email } });
   if (!found || !(await bcrypt.compare(input.password, found.passwordHash))) {
+    recordFailedLogin(input.email);
     throw new HttpError(401, "Wrong email or password");
   }
+  failedLogins.delete(input.email);
   startSession(res, found.id);
   res.json({ user: { id: found.id, name: found.name, email: found.email, role: found.role } });
 });

@@ -42,63 +42,10 @@ const bookingRequest = z.object({
     .refine((v) => v.replace(/\D/g, "").length >= 8, "enter a valid phone number"),
 });
 
-export const bookingsRouter = Router();
-bookingsRouter.use(requireUser);
+const MAX_REFERENCE_ATTEMPTS = 3;
 
-// All the chosen hours are booked together, or none of them are
-bookingsRouter.post("/", async (req, res) => {
-  const { slotIds, ...contact } = parse(bookingRequest, req.body);
-  const bookings = await prisma.$transaction(async (tx) => {
-    await lockSlots(tx, slotIds);
-    const slots = await tx.slot.findMany({
-      where: { id: { in: slotIds } },
-      include: {
-        facility: { include: { venue: true } },
-        bookings: { where: { status: "CONFIRMED" } },
-      },
-      orderBy: { startAt: "asc" },
-    });
-    if (slots.length !== slotIds.length || slots.some((s) => !s.facility.venue.isActive)) {
-      throw new HttpError(404, "Slot not found");
-    }
-    if (new Set(slots.map((s) => s.facilityId)).size > 1) {
-      throw new HttpError(400, "Choose hours on one court at a time");
-    }
-    if (slots.some((s) => slotStatus(s, s.bookings.length > 0) !== "AVAILABLE")) {
-      throw new HttpError(409, "One of those times is no longer available");
-    }
-    const created = [];
-    for (const slot of slots) {
-      created.push(
-        await tx.booking.create({
-          data: {
-            ...contact,
-            slotId: slot.id,
-            reference: newReference(),
-            userId: res.locals.user.id,
-            bookedPriceInPaise: slot.priceInPaise,
-          },
-          include: bookingInclude,
-        }),
-      );
-    }
-    return created;
-  }, transactionOptions);
-  res.status(201).json({ bookings: bookings.map(toBooking) });
-});
-
-bookingsRouter.get("/", async (_req, res) => {
-  const bookings = await prisma.booking.findMany({
-    where: { userId: res.locals.user.id },
-    include: bookingInclude,
-    orderBy: { slot: { startAt: "desc" } },
-  });
-  res.json({ bookings: bookings.map(toBooking) });
-});
-
-bookingsRouter.post("/:id/cancel", async (req, res) => {
-  const where = { id: req.params.id, userId: res.locals.user.id };
-  const booking = await prisma.$transaction(async (tx) => {
+export async function cancelBooking(where: Prisma.BookingWhereInput) {
+  return prisma.$transaction(async (tx) => {
     const found = await tx.booking.findFirst({ where });
     if (!found) throw new HttpError(404, "Booking not found");
     await lockSlots(tx, [found.slotId]);
@@ -112,5 +59,75 @@ bookingsRouter.post("/:id/cancel", async (req, res) => {
       include: bookingInclude,
     });
   }, transactionOptions);
+}
+
+export const bookingsRouter = Router();
+bookingsRouter.use(requireUser);
+
+// All the chosen hours are booked together, or none of them are
+bookingsRouter.post("/", async (req, res) => {
+  const { slotIds, ...contact } = parse(bookingRequest, req.body);
+  let bookings;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      bookings = await prisma.$transaction(async (tx) => {
+        await lockSlots(tx, slotIds);
+        const slots = await tx.slot.findMany({
+          where: { id: { in: slotIds } },
+          include: {
+            facility: { include: { venue: true } },
+            bookings: { where: { status: "CONFIRMED" } },
+          },
+          orderBy: { startAt: "asc" },
+        });
+        if (slots.length !== slotIds.length || slots.some((s) => !s.facility.venue.isActive)) {
+          throw new HttpError(404, "Slot not found");
+        }
+        if (new Set(slots.map((s) => s.facilityId)).size > 1) {
+          throw new HttpError(400, "Choose hours on one court at a time");
+        }
+        if (slots.some((s) => slotStatus(s, s.bookings.length > 0) !== "AVAILABLE")) {
+          throw new HttpError(409, "One of those times is no longer available");
+        }
+        const created = [];
+        for (const slot of slots) {
+          created.push(
+            await tx.booking.create({
+              data: {
+                ...contact,
+                slotId: slot.id,
+                reference: newReference(),
+                userId: res.locals.user.id,
+                bookedPriceInPaise: slot.priceInPaise,
+              },
+              include: bookingInclude,
+            }),
+          );
+        }
+        return created;
+      }, transactionOptions);
+      break;
+    } catch (error) {
+      const code = (error as { code?: string; meta?: unknown }).code;
+      const meta = JSON.stringify((error as { meta?: unknown }).meta ?? "");
+      if (code === "P2002" && meta.includes("reference") && attempt < MAX_REFERENCE_ATTEMPTS) continue;
+      if (code === "P2002") throw new HttpError(409, "One of those times is no longer available");
+      throw error;
+    }
+  }
+  res.status(201).json({ bookings: bookings.map(toBooking) });
+});
+
+bookingsRouter.get("/", async (_req, res) => {
+  const bookings = await prisma.booking.findMany({
+    where: { userId: res.locals.user.id },
+    include: bookingInclude,
+    orderBy: { slot: { startAt: "desc" } },
+  });
+  res.json({ bookings: bookings.map(toBooking) });
+});
+
+bookingsRouter.post("/:id/cancel", async (req, res) => {
+  const booking = await cancelBooking({ id: req.params.id, userId: res.locals.user.id });
   res.json({ booking: toBooking(booking) });
 });

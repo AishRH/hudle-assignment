@@ -1,4 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api, SPORTS, type Sport, type VenueSummary } from "../api";
 import { Badge } from "@/components/ui/badge";
@@ -13,6 +14,18 @@ export function Discover() {
   const city = params.get("city") ?? "";
   const q = params.get("q") ?? "";
   const sort = params.get("sort") ?? "";
+  const [search, setSearch] = useState(q);
+
+  useEffect(() => {
+    // Keep a trailing space the user has just typed
+    setSearch((typed) => (typed.trim() === q ? typed : q));
+  }, [q]);
+
+  useEffect(() => {
+    if (search.trim() === q) return;
+    const id = setTimeout(() => set("q", search.trim()), search ? 250 : 0);
+    return () => clearTimeout(id);
+  }, [search, q, params]);
 
   // Sorting happens here, so it is left out of the request
   const filters = new URLSearchParams(params);
@@ -29,11 +42,18 @@ export function Discover() {
     ? data && [...data.venues].sort((a, b) => direction * (a.startingPriceInPaise - b.startingPriceInPaise))
     : data?.venues;
 
+  const hasFilters = Boolean(sport || city || q || sort);
+
   function set(key: string, value: string) {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value);
     else next.delete(key);
     setParams(next, { replace: true });
+  }
+
+  function clearFilters() {
+    setSearch("");
+    setParams({}, { replace: true });
   }
 
   return (
@@ -56,8 +76,8 @@ export function Discover() {
           aria-label="Search venues"
           placeholder="Search by venue or area"
           className="input"
-          value={q}
-          onChange={(e) => set("q", e.target.value)}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
         />
         <select aria-label="Sort" className="input" value={sort} onChange={(e) => set("sort", e.target.value)}>
           <option value="">Sort by name</option>
@@ -66,12 +86,22 @@ export function Discover() {
         </select>
       </div>
 
-      <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
-        {[["", "All sports"], ...Object.entries(SPORTS)].map(([value, label]) => (
-          <button key={value} className="chip" aria-pressed={(sport ?? "") === value} onClick={() => set("sport", value!)}>
-            {label}
-          </button>
-        ))}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex max-w-full gap-2 overflow-x-auto pb-1">
+          {[["", "All sports"], ...Object.entries(SPORTS)].map(([value, label]) => (
+            <button key={value} className="chip" aria-pressed={(sport ?? "") === value} onClick={() => set("sport", value!)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-3 text-sm text-muted">
+          {venues && <span>{venues.length} {venues.length === 1 ? "venue" : "venues"}</span>}
+          {hasFilters && (
+            <button type="button" className="font-medium text-emerald-800 underline underline-offset-4" onClick={clearFilters}>
+              Clear filters
+            </button>
+          )}
+        </div>
       </div>
 
       <Status error={error} />
@@ -89,7 +119,16 @@ export function Discover() {
           ))}
         </div>
       )}
-      {data?.venues.length === 0 && <Bounce label="No venues match. Try another sport, city or name." />}
+      {data?.venues.length === 0 && (
+        <div className="text-center">
+          <Bounce label="No venues match. Try another sport, city or name." />
+          {hasFilters && (
+            <button type="button" className="btn-quiet" onClick={clearFilters}>
+              Reset filters
+            </button>
+          )}
+        </div>
+      )}
 
       <ul className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {venues?.map((venue) => (
@@ -98,6 +137,9 @@ export function Discover() {
               <div className="relative overflow-hidden">
                 <VenueImage venue={venue} sport={sport ?? venue.sports[0]!} className="aspect-video transition duration-300 motion-safe:group-hover:scale-105" />
                 <Badge className="absolute top-3 left-3 bg-white/95 text-ink shadow">{venue.city}</Badge>
+                <Badge className="absolute top-3 right-3 bg-ink/80 text-white shadow">
+                  {venue.courtCount} {venue.courtCount === 1 ? "court" : "courts"}
+                </Badge>
               </div>
               <div className="grid flex-1 content-start gap-1 p-4">
                 <h2 className="text-lg font-semibold">{venue.name}</h2>
@@ -112,9 +154,9 @@ export function Discover() {
               </div>
               <div className="flex items-center justify-between gap-2 border-t border-line px-4 py-3">
                 <p className="text-sm text-muted">
-                  <strong className="text-lg text-ink">{rupees(venue.startingPriceInPaise)}</strong> / hour onwards
+                  <strong className="text-lg tabular-nums text-ink">{rupees(venue.startingPriceInPaise)}</strong> / hour onwards
                 </p>
-                <span className="text-sm font-semibold text-emerald-800" aria-hidden="true">View slots →</span>
+                <span className="text-sm font-semibold text-emerald-800 transition-transform group-hover:translate-x-0.5" aria-hidden="true">View slots →</span>
               </div>
             </Link>
           </li>

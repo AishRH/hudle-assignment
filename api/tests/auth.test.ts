@@ -34,6 +34,14 @@ describe("accounts", () => {
     expect(me.body.user).toBeNull();
   });
 
+  it("rate limits repeated failed logins for the same email", async () => {
+    await signUp("throttle@example.com");
+    for (let i = 0; i < 10; i++) {
+      await request(app).post("/api/auth/login").send({ email: "throttle@example.com", password: "wrong" }).expect(401);
+    }
+    await request(app).post("/api/auth/login").send({ email: "throttle@example.com", password: "password123" }).expect(429);
+  });
+
   it("reports the database as healthy", async () => {
     await request(app).get("/health").expect(200, { status: "ok" });
   });

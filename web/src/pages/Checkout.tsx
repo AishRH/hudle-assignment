@@ -11,17 +11,19 @@ export function Checkout() {
   const [params] = useSearchParams();
   const venueId = params.get("venue");
   const date = params.get("date");
-  const slotIds = params.get("slot")?.split(",") ?? [];
+  const slotIds = params.get("slot")?.split(",").filter(Boolean) ?? [];
   const { data: user } = useUser();
   const queryClient = useQueryClient();
 
   const venue = useQuery({
     queryKey: ["venue", venueId],
     queryFn: () => api<{ venue: VenueDetail }>(`/venues/${venueId}`).then((r) => r.venue),
+    enabled: Boolean(venueId),
   });
   const slots = useQuery({
     queryKey: ["slots", venueId, date],
     queryFn: () => api<{ slots: Slot[] }>(`/venues/${venueId}/slots?date=${date}`).then((r) => r.slots),
+    enabled: Boolean(venueId && date && slotIds.length > 0),
   });
   const booking = useMutation({
     mutationFn: (body: object) => api<{ bookings: Booking[] }>("/bookings", "POST", body).then((r) => r.bookings),
@@ -53,12 +55,14 @@ export function Checkout() {
     );
   }
 
+  const back = venueId && date ? <Link to={`/venues/${venueId}?date=${date}`} className="underline">Back to available times</Link> : <Link to="/" className="underline">Browse venues</Link>;
+  if (!venueId || !date || slotIds.length === 0) return <p>No slots selected. {back}</p>;
   const chosen = slots.data?.filter((s) => slotIds.includes(s.id)) ?? [];
-  const slot = chosen[0];
+  const singleCourt = new Set(chosen.map((s) => s.facilityId)).size === 1;
+  const slot = singleCourt ? chosen[0] : undefined;
   const court = venue.data?.facilities.find((f) => f.id === slot?.facilityId);
-  const back = <Link to={`/venues/${venueId}?date=${date}`} className="underline">Back to available times</Link>;
   if (venue.isPending || slots.isPending) return <Status loading />;
-  if (!venue.data || !slot || !court) return <p>We couldn't find that slot. {back}</p>;
+  if (!venue.data || !slot || !court || chosen.length !== slotIds.length) return <p>We couldn't find those slots. {back}</p>;
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

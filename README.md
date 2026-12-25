@@ -75,4 +75,4 @@ Set these environment variables:
 
 ## Limits
 
-No online payment (players pay at the venue) and no rate limiting on login.
+No online payment (players pay at the venue). Failed logins are throttled per email.

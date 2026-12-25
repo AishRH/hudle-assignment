@@ -1,8 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
+import { Badge } from "@/components/ui/badge";
 import { api, SPORTS, type Court, type VenueDetail } from "../../api";
 import { rupees } from "../../format";
-import { Status } from "../../ui";
+import { Status, VenueImage } from "../../ui";
 import { useAdminVenues } from "./useAdminVenues";
 
 function useSave(onDone: () => void) {
@@ -40,7 +41,7 @@ function VenueForm({ venue, onDone }: { venue?: VenueDetail; onDone: () => void 
       <label className="label">City<input name="city" className="input" required defaultValue={venue?.city} /></label>
       <label className="label sm:col-span-2">Address<input name="address" className="input" required defaultValue={venue?.address} /></label>
       <label className="label sm:col-span-2">Description<textarea name="description" className="input py-2" required rows={2} defaultValue={venue?.description} /></label>
-      <label className="label sm:col-span-2">Photo link (optional)<input name="imageUrl" type="url" className="input" defaultValue={venue?.imageUrl ?? ""} /></label>
+      <label className="label sm:col-span-2">Photo link (optional)<input name="imageUrl" type="text" placeholder="https://... or /venues/..." className="input" defaultValue={venue?.imageUrl ?? ""} /></label>
       <label className="flex min-h-11 items-center gap-2"><input type="checkbox" name="isActive" defaultChecked={venue?.isActive ?? true} /> Visible to players</label>
       <div className="flex justify-end gap-2">
         <button type="button" className="btn-quiet" onClick={onDone}>Close</button>
@@ -103,10 +104,22 @@ export function AdminVenues() {
           <VenueForm key={venue.id} venue={venue} onDone={close} />
         ) : (
           <section key={venue.id} className="card space-y-3 p-4">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <h2 className="text-lg font-semibold">{venue.name}{!venue.isActive && <span className="ml-2 text-sm text-red-800">Hidden</span>}</h2>
-                <p className="text-sm text-muted">{venue.address}, {venue.city}</p>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <VenueImage
+                  venue={venue}
+                  sport={venue.facilities[0]?.sport ?? "BADMINTON"}
+                  className="hidden h-16 w-24 shrink-0 rounded-lg border border-line sm:block"
+                />
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-lg font-semibold">{venue.name}</h2>
+                    <Badge variant={venue.isActive ? "secondary" : "destructive"}>
+                      {venue.isActive ? "Visible" : "Hidden"}
+                    </Badge>
+                  </div>
+                  <p className="text-sm text-muted">{venue.address}, {venue.city}</p>
+                </div>
               </div>
               <button className="btn-quiet" onClick={() => setEditing(venue.id)}>Edit venue</button>
             </div>
@@ -116,8 +129,12 @@ export function AdminVenues() {
                   {editing === court.id ? (
                     <CourtForm venueId={venue.id} court={court} onDone={close} />
                   ) : (
-                    <div className="flex items-center justify-between gap-2">
-                      <span>{court.courtName} <span className="text-sm text-muted">{SPORTS[court.sport]}, {rupees(court.hourlyPriceInPaise)}/hour</span></span>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium">{court.courtName}</span>
+                        <Badge variant="outline" className="border-line">{SPORTS[court.sport]}</Badge>
+                        <span className="text-sm text-muted">{court.surface} · <span className="tabular-nums">{rupees(court.hourlyPriceInPaise)}</span>/hr</span>
+                      </div>
                       <button className="btn-quiet text-sm" onClick={() => setEditing(court.id)}>Edit court</button>
                     </div>
                   )}

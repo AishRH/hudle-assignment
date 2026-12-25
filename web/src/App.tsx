@@ -21,7 +21,14 @@ function RequireUser({ children, admin }: { children: ReactNode; admin?: boolean
   const location = useLocation();
   if (isPending || error) return <Status loading={isPending} error={error} />;
   if (!user) return <Navigate to={`/login?next=${encodeURIComponent(location.pathname + location.search)}`} replace />;
-  if (admin && user.role !== "ADMIN") return <p>This page is for admins.</p>;
+  if (admin && user.role !== "ADMIN") {
+    return (
+      <div className="card mx-auto max-w-md space-y-3 p-6 text-center">
+        <p className="font-medium">This page is for admins only.</p>
+        <Link to="/" className="btn">Browse venues</Link>
+      </div>
+    );
+  }
   return children;
 }
 
@@ -47,7 +54,12 @@ function Header() {
         {user && <NavLink to="/bookings" className={link}>My bookings</NavLink>}
         {user?.role === "ADMIN" && <NavLink to="/admin" className={link}>Admin</NavLink>}
         {user ? (
-          <button className="px-2 py-3 text-sm font-medium sm:px-3" onClick={logOut}>Log out</button>
+          <div className="flex items-center gap-1">
+            <span className="hidden rounded-full border border-line bg-paper px-3 py-1 text-xs font-medium text-muted sm:inline">
+              {user.name}
+            </span>
+            <button className="px-2 py-3 text-sm font-medium sm:px-3" onClick={logOut}>Log out</button>
+          </div>
         ) : (
           <Link
             to="/login"
@@ -68,10 +80,10 @@ export function App() {
   }, [pathname]);
 
   return (
-    <>
+    <div className="flex min-h-screen flex-col">
       <Backdrop />
       <Header />
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:py-10">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:py-10">
         <Routes>
           <Route path="/" element={<Discover />} />
           <Route path="/venues/:id" element={<VenuePage />} />
@@ -87,7 +99,13 @@ export function App() {
           <Route path="*" element={<p>Page not found. <Link to="/" className="underline">Browse venues</Link></p>} />
         </Routes>
       </main>
+      <footer className="border-t border-line bg-white/60">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-5 text-xs text-muted">
+          <p><strong className="font-semibold text-ink">PlaySlot</strong> · Hourly court booking</p>
+          <p>All slot times shown in IST (Asia/Kolkata)</p>
+        </div>
+      </footer>
       <Toaster position="top-center" richColors />
-    </>
+    </div>
   );
 }

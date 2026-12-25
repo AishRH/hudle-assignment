@@ -1,11 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router";
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { api, SPORTS, type Slot, type VenueDetail } from "../api";
 import { day, istDate, rupees, time } from "../format";
-import { Status, VenueImage } from "../ui";
+import { SportIcon, Status, VenueImage } from "../ui";
 
 const DAYS = Array.from({ length: 14 }, (_, i) => i);
 const MAX_HOURS = 4;
@@ -37,6 +37,17 @@ export function VenuePage() {
     refetchInterval: 30_000,
   });
 
+  // Drop hours that someone else took while this page was open. Hooks must stay above the early returns.
+  useEffect(() => {
+    const latest = slotsQuery.data;
+    if (!latest || chosen.length === 0) return;
+    const stillFree = chosen.filter((slotId) => latest.some((s) => s.id === slotId && s.status === "AVAILABLE"));
+    if (stillFree.length < chosen.length) {
+      setChosen(stillFree);
+      toast.warning("A selected slot is no longer available");
+    }
+  }, [slotsQuery.data]);
+
   const venue = venueQuery.data;
   if (!venue) return <Status error={venueQuery.error} loading={venueQuery.isPending} />;
 
@@ -52,7 +63,15 @@ export function VenuePage() {
 
   function toggle(slotId: string) {
     const ids = selected.map((s) => s.id);
-    setChosen(ids.includes(slotId) ? ids.filter((i) => i !== slotId) : [...ids, slotId].slice(-MAX_HOURS));
+    if (ids.includes(slotId)) {
+      setChosen(ids.filter((i) => i !== slotId));
+      return;
+    }
+    if (ids.length >= MAX_HOURS) {
+      toast.info(`You can book up to ${MAX_HOURS} hours at once`);
+      return;
+    }
+    setChosen([...ids, slotId]);
   }
 
   async function share() {
@@ -73,14 +92,30 @@ export function VenuePage() {
 
   return (
     <div className="pb-28 lg:pb-0">
+      <div className="mb-4">
+        <Link to="/" className="inline-flex items-center gap-1 text-sm font-medium text-muted hover:text-ink">
+          ← All venues
+        </Link>
+      </div>
       <div className="relative overflow-hidden rounded-2xl shadow-md">
         <VenueImage venue={venue} sport={sport} className="h-52 sm:h-72" />
-        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-4 pt-16 text-white sm:p-6 sm:pt-20">
-          <h1 className="text-3xl font-bold sm:text-4xl">{venue.name}</h1>
+        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-4 pt-16 text-white sm:p-6 sm:pt-20">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge className="bg-white/95 text-ink">{venue.city}</Badge>
+            <Badge className="bg-black/50 text-white">{venue.facilities.length} {venue.facilities.length === 1 ? "court" : "courts"}</Badge>
+          </div>
+          <h1 className="mt-2 text-3xl font-bold sm:text-4xl">{venue.name}</h1>
           <p className="text-white/90">{venue.address}, {venue.city}</p>
         </div>
       </div>
-      <p className="mt-4 max-w-2xl">{venue.description}</p>
+      <p className="mt-4 max-w-2xl text-ink/90">{venue.description}</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {sports.map((s) => (
+          <Badge key={s} variant="outline" className="border-line bg-white py-1">
+            <SportIcon sport={s} />{SPORTS[s]}
+          </Badge>
+        ))}
+      </div>
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <a href={directions} target="_blank" rel="noreferrer" className="btn-quiet">Get directions</a>
         <button className="btn-quiet" onClick={share}>Share</button>
@@ -129,6 +164,12 @@ export function VenuePage() {
             />
           </label>
 
+          <div className="flex flex-wrap items-center gap-4 text-xs text-muted">
+            <span className="inline-flex items-center gap-1.5"><span className="size-3 rounded border border-emerald-700/40 bg-white" /> Available</span>
+            <span className="inline-flex items-center gap-1.5"><span className="size-3 rounded bg-emerald-700" /> Selected</span>
+            <span className="inline-flex items-center gap-1.5"><span className="size-3 rounded border border-line bg-stone-100" /> Booked / Unavailable</span>
+          </div>
+
           <Status error={slotsQuery.error} loading={slotsQuery.isPending} />
           {slotsQuery.data && slots.length === 0 && <p className="text-muted">No slots left on this day. Try another date.</p>}
           {PERIODS.map(([period, from, to]) => {
@@ -148,10 +189,10 @@ export function VenuePage() {
                           disabled={!free}
                           aria-pressed={selected.some((s) => s.id === slot.id)}
                           onClick={() => toggle(slot.id)}
-                          className="min-h-16 w-full rounded-xl border border-emerald-700/40 bg-white px-2 py-2 text-sm font-semibold text-emerald-900 transition enabled:hover:border-emerald-700 enabled:hover:shadow-md aria-pressed:border-emerald-700 aria-pressed:bg-emerald-700 aria-pressed:text-white disabled:border-line disabled:bg-stone-100 disabled:text-stone-500"
+                          className="min-h-16 w-full rounded-xl border border-emerald-700/40 bg-white px-2 py-2 text-sm font-semibold tabular-nums text-emerald-900 transition enabled:hover:border-emerald-700 enabled:hover:shadow-md aria-pressed:border-emerald-700 aria-pressed:bg-emerald-700 aria-pressed:text-white disabled:border-line disabled:bg-stone-100 disabled:text-stone-500"
                         >
                           {time(slot.startAt)}
-                          <span className="block text-xs font-normal">
+                          <span className="block text-xs font-normal tabular-nums">
                             {free ? rupees(slot.priceInPaise) : slot.status === "BOOKED" ? "Booked" : "Unavailable"}
                           </span>
                         </button>
@@ -164,14 +205,19 @@ export function VenuePage() {
           })}
         </div>
 
-        <aside className="card fixed inset-x-0 bottom-0 z-10 rounded-none p-4 lg:sticky lg:top-4 lg:rounded-xl">
+        <aside className="card fixed inset-x-0 bottom-0 z-10 rounded-none p-4 shadow-lg lg:sticky lg:top-20 lg:rounded-2xl lg:shadow-sm">
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 lg:block">
-            <div>
+            <div className="min-w-0">
               {selected.length > 0 ? (
                 <>
-                  <p className="text-xl font-bold">{rupees(total)}</p>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <p className="text-xl font-bold tabular-nums">{rupees(total)}</p>
+                    <button type="button" className="text-xs font-medium text-muted underline" onClick={() => setChosen([])}>
+                      Clear
+                    </button>
+                  </div>
                   <p className="text-sm text-muted">{court.courtName}, {day(selected[0]!.startAt)}</p>
-                  <p className="text-sm text-muted">{selected.map((s) => time(s.startAt)).join(", ")}</p>
+                  <p className="truncate text-sm text-muted">{selected.map((s) => time(s.startAt)).join(", ")}</p>
                 </>
               ) : (
                 <p className="text-sm text-muted">Choose up to {MAX_HOURS} hours to see your total.</p>

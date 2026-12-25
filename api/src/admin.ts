@@ -1,9 +1,9 @@
 import { Router } from "express";
 import { z } from "zod";
 import { requireAdmin } from "./auth.js";
-import { bookingInclude, toBooking } from "./bookings.js";
+import { bookingInclude, cancelBooking, toBooking } from "./bookings.js";
 import { prisma } from "./db.js";
-import { Sport } from "./generated/prisma/enums.js";
+import { BookingStatus, Sport } from "./generated/prisma/enums.js";
 import { HttpError, parse } from "./http.js";
 import { lockSlots, slotStatus, transactionOptions } from "./slots.js";
 import { istDate, istDayRange, istTime } from "./time.js";
@@ -14,7 +14,14 @@ const venueInput = z.object({
   city: text(60),
   address: text(200),
   description: text(1000),
-  imageUrl: z.union([z.url({ protocol: /^https?$/ }), z.literal("").transform(() => null), z.null()]).optional(),
+  imageUrl: z
+    .union([
+      z.url({ protocol: /^https?$/ }),
+      z.string().trim().regex(/^\/venues\/[a-z0-9-]+\.(png|jpe?g|webp)$/i),
+      z.literal("").transform(() => null),
+      z.null(),
+    ])
+    .optional(),
   isActive: z.boolean(),
 });
 const facilityInput = z.object({
@@ -66,14 +73,18 @@ adminRouter.post("/venues/:id/facilities", async (req, res) => {
 adminRouter.put("/facilities/:id", async (req, res) => {
   const data = parse(facilityInput, req.body);
   // Bookings read the sport from their court, so changing it would rewrite history
-  const booked = await prisma.booking.count({ where: { slot: { facilityId: req.params.id } } });
-  if (booked) {
-    const current = await prisma.facility.findUniqueOrThrow({ where: { id: req.params.id } });
-    if (current.sport !== data.sport) {
-      throw new HttpError(409, "This court has bookings, so its sport cannot change. Add a new court instead.");
+  const facility = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "Facility" WHERE "id" = ${req.params.id} FOR UPDATE`;
+    const booked = await tx.booking.count({ where: { slot: { facilityId: req.params.id } } });
+    if (booked) {
+      const current = await tx.facility.findUniqueOrThrow({ where: { id: req.params.id } });
+      if (current.sport !== data.sport) {
+        throw new HttpError(409, "This court has bookings, so its sport cannot change. Add a new court instead.");
+      }
     }
-  }
-  res.json({ facility: await prisma.facility.update({ where: { id: req.params.id }, data }) });
+    return tx.facility.update({ where: { id: req.params.id }, data });
+  }, transactionOptions);
+  res.json({ facility });
 });
 
 adminRouter.get("/facilities/:id/slots", async (req, res) => {
@@ -128,11 +139,35 @@ adminRouter.patch("/slots/:id", async (req, res) => {
   res.json({ slot });
 });
 
-adminRouter.get("/bookings", async (_req, res) => {
+const bookingFilters = z.object({
+  status: z.enum(BookingStatus).optional(),
+  q: z.string().trim().max(80).optional(),
+});
+
+adminRouter.get("/bookings", async (req, res) => {
+  const { status, q } = parse(bookingFilters, req.query);
+  const contains = q ? { contains: q, mode: "insensitive" as const } : undefined;
   const bookings = await prisma.booking.findMany({
+    where: {
+      status: status || undefined,
+      OR: contains
+        ? [
+            { reference: contains },
+            { contactName: contains },
+            { contactPhone: contains },
+            { user: { email: contains } },
+            { slot: { facility: { venue: { name: contains } } } },
+          ]
+        : undefined,
+    },
     include: { ...bookingInclude, user: { select: { email: true } } },
     orderBy: { slot: { startAt: "desc" } },
     take: 200,
   });
   res.json({ bookings: bookings.map(({ user, ...b }) => ({ ...toBooking(b), userEmail: user.email })) });
+});
+
+adminRouter.post("/bookings/:id/cancel", async (req, res) => {
+  const booking = await cancelBooking({ id: req.params.id });
+  res.json({ booking: toBooking(booking) });
 });
