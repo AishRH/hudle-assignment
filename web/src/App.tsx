@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, type ReactNode } from "react";
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router";
+import { Toaster } from "sonner";
 import { api } from "./api";
 import { Backdrop } from "./Backdrop";
 import { useUser } from "./auth";
@@ -38,7 +39,7 @@ function Header() {
   }
 
   return (
-    <header className="border-b border-line bg-white">
+    <header className="sticky top-0 z-20 border-b border-line bg-white/80 backdrop-blur-md">
       <nav className="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center gap-1 px-4">
         <Link to="/" className="mr-auto text-xl font-bold">
           Play<span className="text-emerald-700">Slot</span>
@@ -86,6 +87,7 @@ export function App() {
           <Route path="*" element={<p>Page not found. <Link to="/" className="underline">Browse venues</Link></p>} />
         </Routes>
       </main>
+      <Toaster position="top-center" richColors />
     </>
   );
 }

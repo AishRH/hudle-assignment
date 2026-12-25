@@ -1,12 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
+import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
 import { api, SPORTS, type Slot, type VenueDetail } from "../api";
 import { day, istDate, rupees, time } from "../format";
 import { Status, VenueImage } from "../ui";
 
 const DAYS = Array.from({ length: 14 }, (_, i) => i);
 const MAX_HOURS = 4;
+// Slot times are shown in India time, so they are grouped by the hour there
+const PERIODS = [["Morning", 0, 12], ["Afternoon", 12, 17], ["Evening", 17, 24]] as const;
+const istHour = (at: string) => new Date(Date.parse(at) + 5.5 * 3_600_000).getUTCHours();
 
 const Step = ({ n, title }: { n: number; title: string }) => (
   <h2 className="flex items-center gap-2 font-semibold">
@@ -20,7 +25,6 @@ export function VenuePage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [chosen, setChosen] = useState<string[]>([]);
-  const [shared, setShared] = useState(false);
   const date = params.get("date") ?? istDate();
 
   const venueQuery = useQuery({
@@ -55,7 +59,7 @@ export function VenuePage() {
     const link = { title: venue!.name, url: window.location.href };
     if (navigator.share) return void (await navigator.share(link).catch(() => {}));
     await navigator.clipboard.writeText(link.url);
-    setShared(true);
+    toast.success("Link copied");
   }
 
   function set(changes: Record<string, string>) {
@@ -69,14 +73,17 @@ export function VenuePage() {
 
   return (
     <div className="pb-28 lg:pb-0">
-      <VenueImage venue={venue} sport={sport} className="h-44 rounded-xl sm:h-64" />
-      <h1 className="mt-5 text-3xl font-bold">{venue.name}</h1>
-      <p className="text-muted">{venue.address}, {venue.city}</p>
-      <p className="mt-2 max-w-2xl">{venue.description}</p>
+      <div className="relative overflow-hidden rounded-2xl shadow-md">
+        <VenueImage venue={venue} sport={sport} className="h-52 sm:h-72" />
+        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-4 pt-16 text-white sm:p-6 sm:pt-20">
+          <h1 className="text-3xl font-bold sm:text-4xl">{venue.name}</h1>
+          <p className="text-white/90">{venue.address}, {venue.city}</p>
+        </div>
+      </div>
+      <p className="mt-4 max-w-2xl">{venue.description}</p>
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <a href={directions} target="_blank" rel="noreferrer" className="btn-quiet">Get directions</a>
         <button className="btn-quiet" onClick={share}>Share</button>
-        <span role="status" className="text-sm text-muted">{shared && "Link copied"}</span>
       </div>
 
       <div className="mt-8 grid items-start gap-8 lg:grid-cols-[1fr_20rem]">
@@ -124,26 +131,37 @@ export function VenuePage() {
 
           <Status error={slotsQuery.error} loading={slotsQuery.isPending} />
           {slotsQuery.data && slots.length === 0 && <p className="text-muted">No slots left on this day. Try another date.</p>}
-          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
-            {slots.map((slot) => {
-              const free = slot.status === "AVAILABLE";
-              return (
-                <li key={slot.id}>
-                  <button
-                    disabled={!free}
-                    aria-pressed={selected.some((s) => s.id === slot.id)}
-                    onClick={() => toggle(slot.id)}
-                    className="min-h-16 w-full rounded-lg border border-emerald-700 bg-white px-2 py-2 text-sm font-semibold text-emerald-900 aria-pressed:bg-emerald-700 aria-pressed:text-white disabled:border-line disabled:bg-stone-100 disabled:text-stone-500"
-                  >
-                    {time(slot.startAt)}
-                    <span className="block text-xs font-normal">
-                      {free ? rupees(slot.priceInPaise) : slot.status === "BOOKED" ? "Booked" : "Unavailable"}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+          {PERIODS.map(([period, from, to]) => {
+            const inPeriod = slots.filter((s) => istHour(s.startAt) >= from && istHour(s.startAt) < to);
+            if (inPeriod.length === 0) return null;
+            return (
+              <section key={period}>
+                <h3 className="mb-2 text-sm font-semibold text-muted">
+                  {period} <Badge variant="secondary">{inPeriod.filter((s) => s.status === "AVAILABLE").length} free</Badge>
+                </h3>
+                <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+                  {inPeriod.map((slot) => {
+                    const free = slot.status === "AVAILABLE";
+                    return (
+                      <li key={slot.id}>
+                        <button
+                          disabled={!free}
+                          aria-pressed={selected.some((s) => s.id === slot.id)}
+                          onClick={() => toggle(slot.id)}
+                          className="min-h-16 w-full rounded-xl border border-emerald-700/40 bg-white px-2 py-2 text-sm font-semibold text-emerald-900 transition enabled:hover:border-emerald-700 enabled:hover:shadow-md aria-pressed:border-emerald-700 aria-pressed:bg-emerald-700 aria-pressed:text-white disabled:border-line disabled:bg-stone-100 disabled:text-stone-500"
+                        >
+                          {time(slot.startAt)}
+                          <span className="block text-xs font-normal">
+                            {free ? rupees(slot.priceInPaise) : slot.status === "BOOKED" ? "Booked" : "Unavailable"}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            );
+          })}
         </div>
 
         <aside className="card fixed inset-x-0 bottom-0 z-10 rounded-none p-4 lg:sticky lg:top-4 lg:rounded-xl">

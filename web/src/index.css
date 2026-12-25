@@ -1,10 +1,23 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
 @theme {
   --color-paper: #faf9f5;
   --color-ink: #12213f;
   --color-muted: #5b6678;
   --color-line: #e3e1d9;
+
+  /* Names the shadcn/ui components expect */
+  --color-background: #fff;
+  --color-foreground: var(--color-ink);
+  --color-primary: var(--color-emerald-700);
+  --color-primary-foreground: #fff;
+  --color-accent: #efede6;
+  --color-accent-foreground: var(--color-ink);
+  --color-muted-foreground: var(--color-muted);
+  --color-destructive: var(--color-red-700);
+  --color-border: var(--color-line);
+  --color-ring: var(--color-emerald-600);
 }
 
 @layer base {
@@ -15,11 +28,11 @@
 }
 
 @layer components {
-  .btn { @apply inline-flex min-h-11 items-center justify-center rounded-lg bg-emerald-700 px-5 font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn { @apply inline-flex min-h-11 items-center justify-center rounded-lg bg-emerald-700 px-5 font-semibold text-white shadow-sm transition hover:bg-emerald-800 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50; }
   .btn-quiet { @apply inline-flex min-h-11 items-center justify-center rounded-lg border border-line bg-white px-4 font-medium hover:border-ink disabled:opacity-50; }
   .input { @apply min-h-11 w-full rounded-lg border border-line bg-white px-3; }
   .label { @apply grid gap-1.5 text-sm font-medium; }
-  .card { @apply rounded-xl border border-line bg-white; }
+  .card { @apply rounded-2xl border border-line bg-white shadow-sm; }
   .chip { @apply min-h-10 shrink-0 rounded-full border border-line bg-white px-4 text-sm font-medium aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-white; }
 }
 
