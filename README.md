@@ -72,6 +72,12 @@ Set these environment variables:
 - `DATABASE_URL_UNPOOLED` (Neon direct connection string, used for migrations)
 - `SESSION_SECRET` (a long random string)
 - `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `DEMO_EMAIL`, `DEMO_PASSWORD` (optional demo accounts)
+- `BREVO_API_KEY`, `MAIL_FROM` (optional: new accounts must enter a code emailed to them; `MAIL_FROM` is a
+  sender verified in Brevo)
+- `GOOGLE_CLIENT_ID` (optional: "Sign in with Google"; add the site's address to the client's authorised
+  JavaScript origins)
+
+Without the optional mail settings, sign-up accepts any well-formed email address.
 
 ## Limits
 

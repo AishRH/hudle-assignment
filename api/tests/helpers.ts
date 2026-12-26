@@ -5,7 +5,7 @@ import { prisma } from "../src/db.js";
 export const app = createApp();
 
 export async function resetDatabase() {
-  await prisma.$executeRawUnsafe('TRUNCATE "Booking", "Slot", "Facility", "Venue", "User" CASCADE');
+  await prisma.$executeRawUnsafe('TRUNCATE "Booking", "Slot", "Facility", "Venue", "User", "EmailCode" CASCADE');
 }
 
 /** A logged-in browser: keeps the session cookie between requests. */

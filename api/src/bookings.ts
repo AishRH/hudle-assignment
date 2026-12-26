@@ -4,7 +4,7 @@ import { z } from "zod";
 import { requireUser } from "./auth.js";
 import { prisma } from "./db.js";
 import type { Prisma } from "./generated/prisma/client.js";
-import { HttpError, parse } from "./http.js";
+import { fullName, HttpError, parse } from "./http.js";
 import { lockSlots, slotStatus, transactionOptions } from "./slots.js";
 
 export const bookingInclude = {
@@ -34,7 +34,7 @@ const bookingRequest = z.object({
     .min(1)
     .max(4, "book at most 4 hours at a time")
     .refine((ids) => new Set(ids).size === ids.length, "each hour can only be chosen once"),
-  contactName: z.string().trim().min(1).max(80),
+  contactName: fullName,
   contactPhone: z
     .string()
     .trim()

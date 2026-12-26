@@ -1,3 +1,5 @@
+// Mirrors the server's rule for a person's name; surrounding spaces are trimmed there
+export const NAME_PATTERN = " *\\p{L}[\\p{L}\\p{M}\\u200C\\u200D '’\\-]*";
 const zone = "Asia/Kolkata";
 
 export const rupees = (paise: number) =>

@@ -1,8 +1,10 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useState, type FormEvent } from "react";
 import { Navigate, useSearchParams } from "react-router";
 import { api } from "../api";
+import { NAME_PATTERN } from "../format";
 import { useUser } from "../auth";
+import { GoogleButton } from "../GoogleButton";
 import { PasswordField } from "../PasswordField";
 import { Status } from "../ui";
 
@@ -18,16 +20,44 @@ export function Login() {
   const wanted = params.get("next") ?? "/";
   const next = /^\/(?![/\\])/.test(wanted) ? wanted : "/";
 
+  const config = useQuery({
+    queryKey: ["auth-config"],
+    queryFn: () => api<{ emailVerification: boolean; googleClientId: string | null }>("/auth/config"),
+    staleTime: Infinity,
+  }).data;
+  // The address a code has been sent to; the form then asks for the code
+  const [codeSentTo, setCodeSentTo] = useState("");
+  const loggedIn = () => queryClient.resetQueries({ queryKey: ["me"] });
+
+  const sendCode = useMutation({
+    mutationFn: (email: string) => api("/auth/register/code", "POST", { email }),
+    onSuccess: (_data, email) => setCodeSentTo(email),
+  });
   const submitAuth = useMutation({
     mutationFn: (body: object) => api(`/auth/${isNew ? "register" : "login"}`, "POST", body),
-    onSuccess: () => queryClient.resetQueries({ queryKey: ["me"] }),
+    onSuccess: loggedIn,
+  });
+  const google = useMutation({
+    mutationFn: (credential: string) => api("/auth/google", "POST", { credential }),
+    onSuccess: loggedIn,
   });
 
   if (user) return <Navigate to={next} replace />;
 
+  const needsCode = isNew && Boolean(config?.emailVerification);
+
+  function reset() {
+    setCodeSentTo("");
+    sendCode.reset();
+    submitAuth.reset();
+    google.reset();
+  }
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    submitAuth.mutate(Object.fromEntries(new FormData(event.currentTarget)));
+    const values = Object.fromEntries(new FormData(event.currentTarget)) as Record<string, string>;
+    if (needsCode && codeSentTo !== values.email) sendCode.mutate(values.email!);
+    else submitAuth.mutate(values);
   }
 
   return (
@@ -47,19 +77,39 @@ export function Login() {
             type="button"
             aria-pressed={isNew === value}
             className="min-h-10 rounded-full text-sm font-semibold text-muted transition-colors hover:text-ink aria-pressed:bg-ink aria-pressed:text-white"
-            onClick={() => { setIsNew(value); submitAuth.reset(); }}
+            onClick={() => { setIsNew(value); reset(); }}
           >
             {value ? "Create account" : "Log in"}
           </button>
         ))}
       </div>
       <form onSubmit={submit} className="card mt-4 space-y-4 p-5">
-        {isNew && <label className="label">Name<input name="name" className="input" required maxLength={80} autoComplete="name" /></label>}
-        <label className="label">Email<input name="email" type="email" className="input" required autoComplete="email" /></label>
+        {isNew && <label className="label">Name<input name="name" className="input" required maxLength={100} pattern={NAME_PATTERN} title="Letters, spaces, hyphens and apostrophes only" autoComplete="name" /></label>}
+        <label className="label">Email<input name="email" type="email" className="input" required autoComplete="email" onChange={() => codeSentTo && reset()} /></label>
         <PasswordField required minLength={isNew ? 8 : 1} maxLength={72} autoComplete={isNew ? "new-password" : "current-password"} />
-        <Status error={submitAuth.error} />
-        <button className="btn w-full" disabled={submitAuth.isPending}>{isNew ? "Create account" : "Log in"}</button>
+        {needsCode && codeSentTo && (
+          <label className="label">
+            Code sent to {codeSentTo}
+            <input name="code" className="input tracking-[0.4em]" required autoFocus inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} />
+          </label>
+        )}
+        <Status error={submitAuth.error ?? sendCode.error} />
+        <button className="btn w-full" disabled={submitAuth.isPending || sendCode.isPending}>
+          {!isNew ? "Log in" : needsCode && !codeSentTo ? (sendCode.isPending ? "Sending..." : "Email me a code") : "Create account"}
+        </button>
+        {needsCode && codeSentTo && (
+          <button type="button" className="w-full text-sm font-medium text-emerald-800 underline underline-offset-4" disabled={sendCode.isPending} onClick={() => sendCode.mutate(codeSentTo)}>
+            Send a new code
+          </button>
+        )}
       </form>
+      {config?.googleClientId && (
+        <div className="mt-4 space-y-3">
+          <p className="text-center text-sm text-muted">or</p>
+          <GoogleButton clientId={config.googleClientId} onCredential={google.mutate} />
+          <Status error={google.error} />
+        </div>
+      )}
       <p className="mt-4 rounded-lg border border-line bg-white p-3 text-sm text-muted">
         Reviewing this project? Log in with the admin details from the submission, then open Admin in the header.
       </p>

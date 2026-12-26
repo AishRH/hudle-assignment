@@ -3,7 +3,7 @@ import { type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api, SPORTS, type Booking, type Slot, type VenueDetail } from "../api";
 import { useUser } from "../auth";
-import { day, rupees, timeRange } from "../format";
+import { day, NAME_PATTERN, rupees, timeRange } from "../format";
 import { Celebrate } from "../Motion";
 import { Status } from "../ui";
 
@@ -80,7 +80,7 @@ export function Checkout() {
         <dt>Total</dt><dd className="text-lg font-bold">{rupees(chosen.reduce((sum, s) => sum + s.priceInPaise, 0))}</dd>
       </dl>
       <form onSubmit={submit} className="card space-y-4 p-5">
-        <label className="label">Name<input name="contactName" className="input" required maxLength={80} defaultValue={user?.name} /></label>
+        <label className="label">Name<input name="contactName" className="input" required maxLength={100} pattern={NAME_PATTERN} title="Letters, spaces, hyphens and apostrophes only" defaultValue={user?.name} /></label>
         <label className="label">Phone number<input name="contactPhone" type="tel" className="input" required pattern="\+?[0-9 \-]{8,15}" autoComplete="tel" /></label>
         <Status error={booking.error} />
         {chosen.length === slotIds.length && chosen.every((s) => s.status === "AVAILABLE") ? (

@@ -30,7 +30,17 @@ model User {
   email        String    @unique
   passwordHash String
   role         Role      @default(USER)
+  emailVerified Boolean  @default(false)
   bookings     Booking[]
+}
+
+/// A sign-up code waiting to be entered
+model EmailCode {
+  email     String   @id
+  codeHash  String
+  expiresAt DateTime
+  sentAt    DateTime
+  attempts  Int      @default(0)
 }
 
 model Venue {

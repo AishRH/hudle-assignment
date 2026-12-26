@@ -12,6 +12,8 @@ import { venuesRouter } from "./venues.js";
 export function createApp() {
   const app = express();
   app.disable("x-powered-by");
+  // Render puts one proxy in front, which is where the visitor's address comes from
+  app.set("trust proxy", 1);
   app.use((_req, res, next) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("X-Frame-Options", "DENY");

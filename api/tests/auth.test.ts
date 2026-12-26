@@ -42,6 +42,17 @@ describe("accounts", () => {
     await request(app).post("/api/auth/login").send({ email: "throttle@example.com", password: "password123" }).expect(429);
   });
 
+  it("accepts names in any language and rejects digits, emoji and symbols", async () => {
+    const register = (name: string, i: number) =>
+      request(app).post("/api/auth/register").send({ name, email: `n${i}@example.com`, password: "password123" });
+    for (const [i, name] of ["  Aishwarya Vardhan  ", "विशाल आर्य", "Mary-Jane O'Neil", "José"].entries()) {
+      await register(name, i).expect(201);
+    }
+    for (const [i, name] of ["", "   ", "R2D2", "Asha 🎾", "<script>", "x".repeat(101)].entries()) {
+      await register(name, 10 + i).expect(400);
+    }
+  });
+
   it("reports the database as healthy", async () => {
     await request(app).get("/health").expect(200, { status: "ok" });
   });

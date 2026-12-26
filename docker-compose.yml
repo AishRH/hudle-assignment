@@ -22,6 +22,10 @@ services:
       # Local demo values only
       SESSION_SECRET: local-demo-secret
       COOKIE_SECURE: "false"
+      # Optional, taken from a root .env file: emailed sign-up codes and Google sign-in
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       ADMIN_EMAIL: admin@playslot.test
       ADMIN_PASSWORD: admin-demo-123
       DEMO_EMAIL: player@playslot.test

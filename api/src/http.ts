@@ -1,6 +1,14 @@
 import type { ErrorRequestHandler } from "express";
 import { z } from "zod";
 
+/** Letters in any language (with their vowel marks), spaces, hyphens and apostrophes. */
+export const fullName = z
+  .string()
+  .trim()
+  .min(1)
+  .max(100)
+  .regex(/^\p{L}[\p{L}\p{M}\u200C\u200D '’-]*$/u, "use letters, spaces, hyphens and apostrophes only");
+
 export class HttpError extends Error {
   constructor(
     readonly status: number,
